@@ -21,6 +21,10 @@ jobs:
       - name: Priprava MSVC prostredi
         uses: ilammy/msvc-dev-cmd@v1
 
+      - name: Instalace pkg-config
+        shell: pwsh
+        run: choco install pkgconfiglite -y --no-progress
+
       - name: Strawberry Perl na PATH
         shell: pwsh
         run: echo "C:\Strawberry\perl\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
@@ -40,10 +44,25 @@ jobs:
         working-directory: src
         run: git apply --whitespace=nowarn ..\iqt\iqt_zero_waste.patch
 
+      - name: Obnoveni cache zavislosti
+        id: deps-restore
+        uses: actions/cache/restore@v4
+        with:
+          path: D:\iqtdeps
+          key: bambu-deps-e80c5de-v1
+
       - name: Build zavislosti (deps)
+        if: steps.deps-restore.outputs.cache-hit != 'true'
         shell: cmd
         working-directory: src
         run: call build_win.bat -d D:\iqtdeps -s deps -c Release
+
+      - name: Ulozeni cache zavislosti
+        if: steps.deps-restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: D:\iqtdeps
+          key: bambu-deps-e80c5de-v1
 
       - name: Build aplikace (app)
         shell: cmd
