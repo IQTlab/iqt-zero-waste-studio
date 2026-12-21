@@ -70,6 +70,14 @@ jobs:
           path: D:\iqtdeps
           key: bambu-deps-e80c5de-v1
 
+      - name: Priprava DESTDIR markeru (kvuli cache deps)
+        shell: cmd
+        working-directory: src
+        run: |
+          if not exist deps\build mkdir deps\build
+          (echo D:\iqtdeps)> deps\build\.DEPS_PATH.txt
+          type deps\build\.DEPS_PATH.txt
+
       - name: Build aplikace (app)
         shell: cmd
         working-directory: src
