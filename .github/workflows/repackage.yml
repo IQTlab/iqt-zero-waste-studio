@@ -1,0 +1,63 @@
+name: Repackage artifact into chunks
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Run ID that holds the artifact
+        required: true
+        default: "50864246655"
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  repackage:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download built artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: IQT-Zero-Waste-Studio-Windows
+          run-id: ${{ github.event.inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: app
+
+      - name: Zip and split
+        run: |
+          set -e
+          ls -la app | head
+          ( cd app && zip -r -q ../IQT-Zero-Waste-Studio.zip . )
+          ls -la IQT-Zero-Waste-Studio.zip
+          mkdir -p out
+          rm -f out/part_* out/manifest.txt
+          split -b 40m -d -a 3 IQT-Zero-Waste-Studio.zip out/part_
+          ( cd out && sha256sum part_* > manifest_parts.txt )
+          FULL_SHA=$(sha256sum IQT-Zero-Waste-Studio.zip | cut -d' ' -f1)
+          FULL_BYTES=$(stat -c%s IQT-Zero-Waste-Studio.zip)
+          NPARTS=$(ls -1 out/part_* | wc -l | tr -d ' ')
+          {
+            echo "full_sha256=$FULL_SHA"
+            echo "full_bytes=$FULL_BYTES"
+            echo "nparts=$NPARTS"
+          } > out/manifest.txt
+          echo "=== manifest ==="; cat out/manifest.txt; echo "=== parts ==="; ls -la out
+
+      - name: Commit chunks to dist branch
+        run: |
+          set -e
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git checkout --orphan dist
+          find . -maxdepth 1 -mindepth 1 ! -name out ! -name .git -exec rm -rf {} +
+          mkdir -p dist
+          mv out/* dist/
+          rmdir out
+          git add dist
+          git commit -m "dist chunks for run ${{ github.event.inputs.run_id }}"
+          git push -f origin dist
+          echo "Pushed dist branch. HEAD:"; git rev-parse HEAD
