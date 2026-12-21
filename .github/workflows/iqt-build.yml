@@ -23,7 +23,13 @@ jobs:
 
       - name: Instalace pkg-config
         shell: pwsh
-        run: choco install pkgconfiglite -y --no-progress
+        run: |
+          choco install pkgconfiglite -y --no-progress
+          $pc = (Get-Command pkg-config -ErrorAction SilentlyContinue).Source
+          if (-not $pc) { $pc = "C:\ProgramData\chocolatey\bin\pkg-config.exe" }
+          Write-Host "pkg-config: $pc  (exists: $(Test-Path $pc))"
+          Add-Content -Path $env:GITHUB_PATH -Value "C:\ProgramData\chocolatey\bin"
+          Add-Content -Path $env:GITHUB_ENV -Value "PKG_CONFIG_EXECUTABLE=$pc"
 
       - name: Strawberry Perl na PATH
         shell: pwsh
