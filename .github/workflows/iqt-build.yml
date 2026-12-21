@@ -43,12 +43,12 @@ jobs:
       - name: Build zavislosti (deps)
         shell: cmd
         working-directory: src
-        run: call build_win.bat -d deps -s deps -c Release
+        run: call build_win.bat -d D:\iqtdeps -s deps -c Release
 
       - name: Build aplikace (app)
         shell: cmd
         working-directory: src
-        run: call build_win.bat -d deps -s app -c Release
+        run: call build_win.bat -d D:\iqtdeps -s app -c Release
 
       - name: Najiti a zabaleni vysledku
         shell: pwsh
