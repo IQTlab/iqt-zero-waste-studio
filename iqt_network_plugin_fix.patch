@@ -27,10 +27,63 @@ index 61f3f82..6eba11e 100644
  
  bool GUI_App::is_compatibility_version()
 diff --git a/src/slic3r/Utils/NetworkAgent.cpp b/src/slic3r/Utils/NetworkAgent.cpp
-index 2d4b940..b5af470 100644
+index 2d4b940..19c7e03 100644
 --- a/src/slic3r/Utils/NetworkAgent.cpp
 +++ b/src/slic3r/Utils/NetworkAgent.cpp
-@@ -214,6 +214,12 @@ std::string NetworkAgent::get_libpath_in_current_directory(std::string library_n
+@@ -25,13 +25,49 @@ namespace Slic3r {
+ static HMODULE networking_module = NULL;
+ static HMODULE source_module = NULL;
+ 
++// IQT Zero Waste: write a plain-text diagnostic line to %APPDATA%\BambuStudio\iqt_netdiag.txt
++// so network-plugin load problems can be seen without the encrypted logs.
++static void iqt_diag(const std::string &msg)
++{
++    wchar_t appdata[MAX_PATH] = {0};
++    DWORD n = ::GetEnvironmentVariableW(L"APPDATA", appdata, MAX_PATH);
++    std::wstring dir = (n > 0 && n < MAX_PATH) ? std::wstring(appdata) : std::wstring(L".");
++    std::wstring file = dir + L"\\BambuStudio\\iqt_netdiag.txt";
++    // pure Win32 append, so no CRT deprecation warnings can break a /WX build
++    HANDLE h = ::CreateFileW(file.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE,
++                             NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
++    if (h != INVALID_HANDLE_VALUE) {
++        std::string line = msg + "\r\n";
++        DWORD written = 0;
++        ::WriteFile(h, line.data(), (DWORD)line.size(), &written, NULL);
++        ::CloseHandle(h);
++    }
++}
++
+ static HMODULE load_library_utf8(const std::string &path)
+ {
+     const std::wstring wide_path = boost::nowide::widen(path);
+-    HMODULE module = ::LoadLibraryW(wide_path.c_str());
++    // IQT Zero Waste: use LOAD_WITH_ALTERED_SEARCH_PATH so that when we load the
++    // plugin by its absolute path, Windows searches the plugin's OWN directory
++    // (data_dir\plugins) for its sibling dependency DLLs (agora_rtc_sdk.dll,
++    // BambuSource.dll, live555.dll, ...). Plain LoadLibraryW searches the EXE
++    // directory instead, so the plugin's dependencies are not found and the load
++    // fails with error 126 - which makes the app demand a plugin re-download.
++    HMODULE module = ::LoadLibraryExW(wide_path.c_str(), NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
+     if (!module) {
+-        const DWORD error = ::GetLastError();
+-        BOOST_LOG_TRIVIAL(warning) << "LoadLibraryW failed for " << PathSanitizer::sanitize(path) << ", error = " << error;
++        const DWORD error_ex = ::GetLastError();
++        iqt_diag("LoadLibraryEx(ALTERED) failed err=" + std::to_string(error_ex) + " path=" + path);
++        // fall back to the plain loader
++        module = ::LoadLibraryW(wide_path.c_str());
++        if (!module) {
++            const DWORD error = ::GetLastError();
++            BOOST_LOG_TRIVIAL(warning) << "LoadLibraryW failed for " << PathSanitizer::sanitize(path) << ", error = " << error;
++            iqt_diag("LoadLibraryW failed err=" + std::to_string(error) + " path=" + path);
++        } else {
++            iqt_diag("LoadLibraryW OK (plain) path=" + path);
++        }
++    } else {
++        iqt_diag("LoadLibraryEx(ALTERED) OK path=" + path);
+     }
+     return module;
+ }
+@@ -214,6 +250,12 @@ std::string NetworkAgent::get_libpath_in_current_directory(std::string library_n
  
  int NetworkAgent::initialize_network_module(bool using_backup, bool validate_cert)
  {
