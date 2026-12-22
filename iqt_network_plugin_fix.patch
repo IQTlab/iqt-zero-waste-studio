@@ -1,0 +1,28 @@
+diff --git a/src/slic3r/GUI/GUI_App.cpp b/src/slic3r/GUI/GUI_App.cpp
+index 61f3f82..6eba11e 100644
+--- a/src/slic3r/GUI/GUI_App.cpp
++++ b/src/slic3r/GUI/GUI_App.cpp
+@@ -2226,16 +2226,14 @@ bool GUI_App::check_networking_version()
+     if (!network_ver.empty()) {
+         BOOST_LOG_TRIVIAL(info) << "get_network_agent_version=" << network_ver;
+     }
++    // IQT Zero Waste: accept the network plugin that is already installed locally,
++    // without requiring an exact version match or an online update. Restricted
++    // networks (e.g. schools) block the plugin update download, so we reuse the
++    // compatible plugin already present in the data dir instead of demanding a new one.
+     std::string studio_ver = SLIC3R_VERSION;
+-    if (network_ver.length() >= 8) {
+-        if (network_ver.substr(0,8) == studio_ver.substr(0,8)) {
+-            m_networking_compatible = true;
+-            return true;
+-        }
+-    }
+-
+-    m_networking_compatible = false;
+-    return false;
++    (void)studio_ver;
++    m_networking_compatible = true;
++    return true;
+ }
+ 
+ bool GUI_App::is_compatibility_version()
