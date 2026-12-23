@@ -96,3 +96,77 @@ index 2d4b940..19c7e03 100644
      //int ret = -1;
      std::string library;
      std::string data_dir_str = data_dir();
+--- a/src/iqt_ipe/include/iqt/ipe/Util.hpp
++++ b/src/iqt_ipe/include/iqt/ipe/Util.hpp
+@@ -23,15 +23,38 @@
+     return s.size() >= p.size() && s.compare(0, p.size(), p) == 0;
+ }
+ 
++// Locale-independent decimal parse. IMPORTANT: G-code always uses '.' as the decimal
++// separator, but std::strtod honours the global C locale (LC_NUMERIC). Bambu Studio sets
++// the user's locale at startup, so on e.g. a Czech or German system strtod reads ',' as the
++// decimal point and parses ".512" as 0 - which silently zeroed out all model extrusion in the
++// waste analysis (model showed 0 g, everything looked like waste). We therefore parse the
++// number ourselves, always with '.' as the decimal point, never touching the C locale.
+ inline double to_double(std::string_view s, double fallback)
+ {
+     s = trim(s);
+     if (s.empty()) return fallback;
+-    std::string tmp(s);                    // strtod for portability (from_chars<double> is missing on older Apple clang)
+-    char *end = nullptr;
+-    double v = std::strtod(tmp.c_str(), &end);
+-    if (end == tmp.c_str()) return fallback;
+-    return v;
++    const char *p = s.data();
++    const char *end = p + s.size();
++    bool neg = false;
++    if (p < end && (*p == '+' || *p == '-')) { neg = (*p == '-'); ++p; }
++    bool any = false;
++    double val = 0.0;
++    while (p < end && *p >= '0' && *p <= '9') { val = val * 10.0 + (*p - '0'); ++p; any = true; }
++    if (p < end && *p == '.') {
++        ++p;
++        double scale = 0.1;
++        while (p < end && *p >= '0' && *p <= '9') { val += (*p - '0') * scale; scale *= 0.1; ++p; any = true; }
++    }
++    if (!any) return fallback;
++    if (p < end && (*p == 'e' || *p == 'E')) {
++        ++p;
++        bool eneg = false;
++        if (p < end && (*p == '+' || *p == '-')) { eneg = (*p == '-'); ++p; }
++        int exp = 0; bool eany = false;
++        while (p < end && *p >= '0' && *p <= '9') { exp = exp * 10 + (*p - '0'); ++p; eany = true; }
++        if (eany) val *= std::pow(10.0, eneg ? -exp : exp);
++    }
++    return neg ? -val : val;
+ }
+ 
+ // Splits Bambu Studio list values: strings use ';', numbers use ','.
+--- a/src/iqt_ipe/src/HtmlReport.cpp
++++ b/src/iqt_ipe/src/HtmlReport.cpp
+@@ -147,6 +147,14 @@
+         char b[48]; std::snprintf(b, sizeof b, "%.2f", *s.waste.cost);
+         o << "<div class='tile'><div class='l'>Cena odpadu</div><div class='v'>" << b << "</div><div class='l'>v mÄnÄ z nastavenÃ­ filamentu</div></div>";
+     }
++    // IQT: nÃ¡klady "bez bobkÅ¯" (jen model) Ã "s bobkama" (model + odpad = realita)
++    if (s.useful.cost && s.total.cost) {
++        char bm[48], bt[48];
++        std::snprintf(bm, sizeof bm, "%.2f", *s.useful.cost);
++        std::snprintf(bt, sizeof bt, "%.2f", *s.total.cost);
++        o << "<div class='tile'><div class='l'>NÃ¡klady: bez bobkÅ¯ Ã s bobkama</div><div class='v'>" << bm << " Ã " << bt
++          << "</div><div class='l'>jen model Ã model + odpad (mÄna z nastavenÃ­)</div></div>";
++    }
+     o << "</div>";
+ 
+     // breakdown bar
+--- a/src/iqt_ipe/CMakeLists.txt
++++ b/src/iqt_ipe/CMakeLists.txt
+@@ -18,7 +18,7 @@
+     src/PostProcess.cpp)
+ target_include_directories(iqt_ipe PUBLIC include)
+ target_compile_features(iqt_ipe PUBLIC cxx_std_17)
+-target_compile_definitions(iqt_ipe PRIVATE IQT_VERSION="0.7.0-studio")
++target_compile_definitions(iqt_ipe PRIVATE IQT_VERSION="1.01-studio")
+ target_link_libraries(iqt_ipe PUBLIC miniz)
+ if (MSVC)
+     target_compile_options(iqt_ipe PRIVATE /utf-8)
