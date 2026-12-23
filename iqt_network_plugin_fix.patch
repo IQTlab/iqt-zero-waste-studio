@@ -79,7 +79,7 @@ index b8781be..1edc834 100644
 +</g>
  </svg>
 diff --git a/src/iqt_ipe/CMakeLists.txt b/src/iqt_ipe/CMakeLists.txt
-index 88ee9f7..3f504a7 100644
+index 88ee9f7..86ff795 100644
 --- a/src/iqt_ipe/CMakeLists.txt
 +++ b/src/iqt_ipe/CMakeLists.txt
 @@ -18,7 +18,7 @@ add_library(iqt_ipe STATIC
@@ -87,7 +87,7 @@ index 88ee9f7..3f504a7 100644
  target_include_directories(iqt_ipe PUBLIC include)
  target_compile_features(iqt_ipe PUBLIC cxx_std_17)
 -target_compile_definitions(iqt_ipe PRIVATE IQT_VERSION="0.7.0-studio")
-+target_compile_definitions(iqt_ipe PRIVATE IQT_VERSION="1.03-studio")
++target_compile_definitions(iqt_ipe PRIVATE IQT_VERSION="1.03.1-studio")
  target_link_libraries(iqt_ipe PUBLIC miniz)
  if (MSVC)
      target_compile_options(iqt_ipe PRIVATE /utf-8)
@@ -332,7 +332,7 @@ index a2395bc..51e701c 100644
  }
  
 diff --git a/src/slic3r/GUI/GUI_App.cpp b/src/slic3r/GUI/GUI_App.cpp
-index 6eba11e..a5b1c49 100644
+index 6eba11e..a06860a 100644
 --- a/src/slic3r/GUI/GUI_App.cpp
 +++ b/src/slic3r/GUI/GUI_App.cpp
 @@ -327,7 +327,7 @@ public:
@@ -395,6 +395,20 @@ index 6eba11e..a5b1c49 100644
  }
  
  void GUI_App::cancel_networking_install()
+@@ -4138,6 +4144,13 @@ __retry:
+ 
+     if (create_network_agent) {
+         BOOST_LOG_TRIVIAL(info) << boost::format("create network agent...");
++        // IQT Zero Waste: the network plugin loaded locally and the agent was created, so the
++        // plugin IS present. The login / device web panels read app_config "installed_networking"
++        // to decide whether to nag "network plugin not detected — click to download" (a download
++        // that fails on restricted networks like a school's). Bambu only sets this flag after its
++        // own downloader runs, so a manually-placed plugin never clears the nag. We set it here,
++        // only on a successful load (so no download is ever triggered), to stop the nag for good.
++        app_config->set_str("app", "installed_networking", "1");
+         //std::string data_dir = wxStandardPaths::Get().GetUserDataDir().ToUTF8().data();
+         std::string data_directory = data_dir();
+ 
 diff --git a/src/slic3r/Utils/NetworkAgent.cpp b/src/slic3r/Utils/NetworkAgent.cpp
 index b5af470..19c7e03 100644
 --- a/src/slic3r/Utils/NetworkAgent.cpp
