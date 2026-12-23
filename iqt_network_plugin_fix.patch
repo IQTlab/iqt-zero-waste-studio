@@ -79,7 +79,7 @@ index b8781be..1edc834 100644
 +</g>
  </svg>
 diff --git a/src/iqt_ipe/CMakeLists.txt b/src/iqt_ipe/CMakeLists.txt
-index 88ee9f7..29c394f 100644
+index 88ee9f7..d5edfc5 100644
 --- a/src/iqt_ipe/CMakeLists.txt
 +++ b/src/iqt_ipe/CMakeLists.txt
 @@ -18,7 +18,7 @@ add_library(iqt_ipe STATIC
@@ -87,7 +87,7 @@ index 88ee9f7..29c394f 100644
  target_include_directories(iqt_ipe PUBLIC include)
  target_compile_features(iqt_ipe PUBLIC cxx_std_17)
 -target_compile_definitions(iqt_ipe PRIVATE IQT_VERSION="0.7.0-studio")
-+target_compile_definitions(iqt_ipe PRIVATE IQT_VERSION="1.03.3-studio")
++target_compile_definitions(iqt_ipe PRIVATE IQT_VERSION="1.03.4-studio")
  target_link_libraries(iqt_ipe PUBLIC miniz)
  if (MSVC)
      target_compile_options(iqt_ipe PRIVATE /utf-8)
@@ -332,7 +332,7 @@ index a2395bc..57f8fc9 100644
  }
  
 diff --git a/src/slic3r/GUI/GUI_App.cpp b/src/slic3r/GUI/GUI_App.cpp
-index 6eba11e..5eb4b51 100644
+index 6eba11e..689b2b9 100644
 --- a/src/slic3r/GUI/GUI_App.cpp
 +++ b/src/slic3r/GUI/GUI_App.cpp
 @@ -327,7 +327,7 @@ public:
@@ -393,6 +393,17 @@ index 6eba11e..5eb4b51 100644
          //updating networking
          int ret = updating_bambu_networking();
          if (!ret) {
+@@ -2215,8 +2219,8 @@ void GUI_App::remove_old_networking_plugins()
+ 
+ int GUI_App::updating_bambu_networking()
+ {
+-    DownloadProgressDialog dlg(_L("Downloading Bambu Network Plug-in"));
+-    dlg.ShowModal();
++    // IQT Zero Waste: never download/update the plugin (it is present locally). See ShowDownNetPluginDlg.
++    iqt_app_diag("updating_bambu_networking: suppressed (plugin is local)");
+     return 0;
+ }
+ 
 @@ -2239,7 +2243,13 @@ bool GUI_App::check_networking_version()
  bool GUI_App::is_compatibility_version()
  {
@@ -408,7 +419,30 @@ index 6eba11e..5eb4b51 100644
  }
  
  void GUI_App::cancel_networking_install()
-@@ -4106,15 +4116,17 @@ __retry:
+@@ -4096,9 +4106,22 @@ void GUI_App::copy_network_if_available()
+     return;
+ }
+ 
++// IQT Zero Waste: lightweight diagnostic logger, writes to the same iqt_netdiag.txt that
++// NetworkAgent uses, so the whole network-startup decision path is visible in one file.
++static void iqt_app_diag(const std::string &msg)
++{
++    try {
++        std::string path = (boost::filesystem::path(data_dir()) / "iqt_netdiag.txt").string();
++        std::ofstream f(path, std::ios::app);
++        f << msg << "\n";
++    } catch (...) {}
++}
++
+ bool GUI_App::on_init_network(bool try_backup)
+ {
++    iqt_app_diag(std::string("on_init_network: ENTER try_backup=") + (try_backup ? "1" : "0"));
+     int  load_agent_dll       = Slic3r::NetworkAgent::initialize_network_module(false, !app_config->get_bool("ignore_module_cert"));
++    iqt_app_diag(std::string("on_init_network: load_agent_dll=") + std::to_string(load_agent_dll));
+     bool create_network_agent = false;
+ __retry:
+     if (!load_agent_dll) {
+@@ -4106,15 +4129,18 @@ __retry:
          if (check_networking_version()) {
              BOOST_LOG_TRIVIAL(info) << "compatibility version";
              auto bambu_source = Slic3r::NetworkAgent::get_bambu_source_entry();
@@ -430,14 +464,17 @@ index 6eba11e..5eb4b51 100644
 +            // user unable to add or print to their printer from the PC. So we create the agent as
 +            // long as the network module loaded; we never block it on the cloud source plugin.
 +            (void)bambu_source;
++            iqt_app_diag(std::string("on_init_network: check_version OK, bambu_source=") + (bambu_source ? "set" : "null") + " -> FORCING create_network_agent=true");
 +            m_networking_compatible = true;
 +            create_network_agent = true;
          } else {
              if (try_backup) {
                  int result = Slic3r::NetworkAgent::unload_network_module();
-@@ -4138,6 +4150,13 @@ __retry:
+@@ -4137,7 +4163,15 @@ __retry:
+     }
  
      if (create_network_agent) {
++        iqt_app_diag("on_init_network: creating NetworkAgent (m_agent)");
          BOOST_LOG_TRIVIAL(info) << boost::format("create network agent...");
 +        // IQT Zero Waste: the network plugin loaded locally and the agent was created, so the
 +        // plugin IS present. The login / device web panels read app_config "installed_networking"
@@ -449,6 +486,50 @@ index 6eba11e..5eb4b51 100644
          //std::string data_dir = wxStandardPaths::Get().GetUserDataDir().ToUTF8().data();
          std::string data_directory = data_dir();
  
+@@ -4191,6 +4225,7 @@ __retry:
+         }
+     }
+     else {
++        iqt_app_diag("on_init_network: create_network_agent=false -> unloading module (NO AGENT)");
+         int result = Slic3r::NetworkAgent::unload_network_module();
+         BOOST_LOG_TRIVIAL(info) << "unload_network_module, result = " << result;
+ 
+@@ -4201,6 +4236,7 @@ __retry:
+             m_user_manager = new Slic3r::UserManager();
+     }
+ 
++    iqt_app_diag(std::string("on_init_network: EXIT m_agent=") + (m_agent ? "SET (ok)" : "NULL (problem)"));
+     return true;
+ }
+ 
+@@ -4795,18 +4831,16 @@ void GUI_App::ShowUserGuide() {
+ 
+ void GUI_App::ShowDownNetPluginDlg(bool post_login)
+ {
+-    try {
+-        auto iter = std::find_if(dialogStack.begin(), dialogStack.end(), [](auto dialog) {
+-            return dynamic_cast<DownloadProgressDialog *>(dialog) != nullptr;
+-        });
+-        if (iter != dialogStack.end())
+-            return;
+-        DownloadProgressDialog dlg(_L("Downloading Bambu Network Plug-in"), post_login);
+-        dlg.ShowModal();
+-    } catch (std::exception &) {
+-        BOOST_LOG_TRIVIAL(warning) << current_exception_message();
+-        ;
++    // IQT Zero Waste: the network plug-in is shipped locally in data_dir\plugins and loaded at
++    // startup, so there is never anything to download. On restricted networks (e.g. a school) the
++    // download endpoint is blocked and this dialog only ever showed a confusing "failed to download
++    // plugin" error that blocked the user from connecting to their printer. We suppress the whole
++    // download flow. If a login still wanted to run after the (former) download, run it directly.
++    iqt_app_diag(std::string("ShowDownNetPluginDlg: suppressed (plugin is local); post_login=") + (post_login ? "1" : "0"));
++    if (post_login) {
++        CallAfter([this] { ShowUserLogin(true); });
+     }
++    return;
+ }
+ 
+ void GUI_App::ShowUserLogin(bool show)
 diff --git a/src/slic3r/GUI/Plater.cpp b/src/slic3r/GUI/Plater.cpp
 index 8e5e91e..99f8f8d 100644
 --- a/src/slic3r/GUI/Plater.cpp
