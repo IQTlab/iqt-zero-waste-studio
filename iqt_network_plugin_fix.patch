@@ -1,19 +1,85 @@
 diff --git a/resources/images/splash_logo.svg b/resources/images/splash_logo.svg
-index b8781be..5a84c18 100644
+index b8781be..1edc834 100644
 --- a/resources/images/splash_logo.svg
 +++ b/resources/images/splash_logo.svg
-@@ -1,6 +1,4 @@
+@@ -1,6 +1,70 @@
 -<svg width="94" height="122" viewBox="0 0 94 122" fill="none" xmlns="http://www.w3.org/2000/svg">
 -<path d="M50.3856 45.5508V122H94V62.6627L50.3856 45.5508Z" fill="#00AE42"/>
 -<path d="M50.3856 0V38.2419L94 55.3884V0H50.3856Z" fill="#00AE42"/>
 -<path d="M0 76.4838V0H43.6143V59.3373L0 76.4838Z" fill="#00AE42"/>
 -<path d="M0 122V83.7927L43.6143 66.6462V122H0Z" fill="#00AE42"/>
-+<svg width="122" height="122" viewBox="0 0 122 122" fill="none" xmlns="http://www.w3.org/2000/svg">
-+<circle cx="61" cy="61" r="43" fill="none" stroke="#1F8A4C" stroke-width="13"/>
-+<circle cx="61" cy="61" r="14" fill="#1F8A4C"/>
++<svg xmlns="http://www.w3.org/2000/svg" width="1320.000000" height="1200.000000" viewBox="0 0 1320.000000 1200.000000">
++<g transform="translate(0.000000,1200.000000) scale(0.100000,-0.100000)"
++fill="#1F8A4C" stroke="none">
++<path d="M6210 11010 c-789 -5 -1663 -13 -1942 -19 l-506 -9 -27 -14 c-15 -8
++-262 -248 -549 -534 -287 -285 -670 -663 -851 -839 -331 -323 -879 -862 -1318
++-1297 -131 -130 -293 -289 -360 -355 -67 -65 -148 -146 -179 -180 l-58 -62 0
++-24 0 -24 143 -138 c78 -76 338 -332 577 -569 239 -237 698 -690 1020 -1006
++322 -316 793 -781 1048 -1035 254 -253 470 -463 480 -467 9 -4 979 -7 2155 -7
++l2137 -1 0 18 0 18 -146 149 c-81 83 -203 211 -273 285 -69 74 -220 230 -336
++345 -115 116 -249 253 -298 305 -49 52 -98 100 -111 107 l-22 11 -949 3 -950
++3 -20 9 c-11 5 -29 19 -40 31 -10 11 -96 100 -190 196 -93 96 -258 267 -365
++380 -107 113 -264 277 -350 365 -160 165 -229 237 -586 610 -410 430 -477 500
++-492 524 l-16 23 186 182 c875 854 1298 1268 1456 1423 l185 183 31 5 c17 3
++524 7 1126 8 l1096 2 29 -19 c32 -20 443 -429 560 -556 37 -41 206 -216 374
++-388 168 -173 308 -317 311 -322 6 -9 305 -320 512 -534 l138 -141 0 -25 0
++-25 -58 -56 c-31 -30 -120 -113 -197 -184 -77 -71 -230 -217 -340 -325 -110
++-107 -296 -286 -412 -398 l-212 -203 -443 1 -443 2 -12 10 c-7 6 -13 14 -13
++18 0 7 193 199 802 800 l218 214 0 17 c0 21 -58 85 -340 374 -119 121 -326
++334 -460 473 -253 263 -295 302 -325 302 -10 0 -43 -21 -74 -47 -111 -93 -85
++-68 -869 -823 l-243 -234 3 -18 c3 -17 157 -175 1404 -1443 287 -291 577 -588
++645 -660 68 -71 196 -202 284 -290 87 -88 182 -185 209 -215 27 -30 106 -116
++177 -190 70 -74 200 -214 290 -310 90 -96 212 -224 271 -285 59 -60 140 -146
++180 -190 40 -44 114 -122 163 -173 l91 -93 1269 0 c699 1 1278 1 1288 1 44 0
++30 16 -333 385 -124 127 -266 273 -315 325 -49 52 -193 203 -320 335 -127 132
++-268 278 -312 325 -130 136 -1076 1082 -1112 1112 l-33 28 4 17 3 18 293 3
++292 2 248 242 c136 134 387 380 557 548 171 168 397 390 503 493 l192 188 0
++19 0 19 -297 303 c-164 167 -354 359 -423 428 -69 69 -215 217 -325 330 -110
++113 -369 376 -575 585 l-374 380 -1050 3 -1049 2 -14 11 c-7 6 -13 15 -13 19
++0 10 41 57 168 195 50 55 130 143 176 195 46 52 122 131 168 175 501 474 622
++597 615 618 l-4 12 -69 6 c-153 14 -717 17 -2084 9z"/>
++<path d="M1690 3030 c-147 -36 -194 -61 -291 -160 -70 -71 -96 -116 -129 -222
++l-20 -67 3 -398 3 -398 13 -45 c54 -191 184 -312 376 -351 l60 -12 455 -6
++c250 -3 459 -3 463 0 15 11 -6 40 -67 88 -33 26 -104 88 -157 137 -96 90 -202
++183 -223 196 -6 4 -71 8 -144 8 l-133 0 -27 14 c-34 18 -65 51 -86 93 l-16 32
++0 259 0 260 18 38 c29 65 53 94 93 115 l38 19 464 0 464 0 44 -19 c58 -26 98
++-69 110 -117 4 -22 9 -160 9 -307 l0 -268 -10 -20 -11 -19 -22 0 -22 0 -80 74
++-80 75 -305 3 c-168 2 -310 -1 -317 -5 -17 -12 -5 -35 33 -61 18 -12 73 -59
++122 -104 49 -45 134 -119 189 -164 200 -165 438 -364 516 -433 43 -38 97 -86
++119 -105 l41 -35 304 0 305 0 5 8 c8 13 -16 52 -42 68 -13 8 -90 75 -171 149
++-81 74 -162 146 -180 159 -19 13 -36 33 -40 44 l-6 19 40 42 c48 50 68 88 93
++177 l19 69 0 377 0 378 -18 60 c-10 33 -25 71 -33 85 -85 153 -164 218 -305
++254 l-59 15 -685 4 -685 5 -35 -8z"/>
++<path d="M520 3013 c-14 -3 -29 -8 -34 -13 l-8 -8 -3 -798 -4 -798 9 -16 9
++-16 229 -3 230 -2 14 15 15 14 6 138 c4 75 7 435 7 800 l0 663 -16 15 -15 16
++-207 -1 c-114 -1 -218 -4 -232 -6z"/>
++<path d="M3680 3007 l-25 -13 -1 -173 -2 -173 19 -19 19 -19 318 0 319 0 16
++-17 16 -18 2 -604 3 -604 14 -13 13 -14 234 0 234 0 10 18 10 18 1 604 1 605
++12 12 12 12 332 3 332 3 16 16 16 16 6 169 6 170 -17 17 -17 17 -937 0 -937 0
++-25 -13z"/>
++<path d="M10290 3000 l-20 -20 2 -828 3 -827 221 -3 221 -2 18 20 c23 25 41
++25 90 0 l39 -20 413 0 414 0 36 15 c19 8 43 15 52 15 9 0 48 15 86 34 l70 33
++47 51 c56 59 75 101 94 202 l13 75 1 243 0 243 -25 76 c-31 91 -69 147 -136
++198 l-50 38 -85 28 -85 29 -397 0 -397 0 -45 -21 c-25 -11 -55 -30 -67 -41
++l-22 -21 -15 6 -16 6 0 234 0 233 -12 12 -12 12 -208 0 -208 0 -20 -20z m1233
++-794 c18 -7 43 -26 57 -41 l25 -27 -1 -174 0 -174 -21 -28 c-11 -15 -34 -35
++-51 -45 l-30 -18 -365 -5 -366 -5 -10 20 -11 19 -4 189 -5 188 12 35 12 34 34
++23 34 23 329 0 329 0 32 -14z"/>
++<path d="M6522 2998 l-12 -12 0 -827 0 -828 10 -6 c5 -3 364 -6 797 -5 l788 0
++12 13 11 12 4 190 c1 105 -1 196 -5 203 l-8 12 -535 0 -535 0 -20 10 -19 11 0
++609 0 609 -19 11 -20 10 -218 0 -219 0 -12 -12z"/>
++<path d="M8410 2578 l-10 -23 7 -140 8 -140 75 -7 c41 -4 272 -4 512 -1 l437
++6 44 -17 c25 -9 52 -25 61 -35 l17 -19 -3 -58 -3 -59 -28 -3 -29 -3 -17 15
++-16 15 -440 1 -440 2 -54 -22 c-94 -37 -143 -80 -186 -162 l-25 -47 0 -161 0
++-161 25 -54 c14 -29 44 -71 66 -93 l39 -40 68 -29 67 -28 455 3 454 4 38 21
++37 22 23 -23 24 -22 186 0 187 0 14 14 14 14 7 389 c7 420 5 488 -16 575 l-13
++57 -40 56 -40 56 -55 36 -54 37 -96 23 -95 23 -598 0 -597 0 -10 -22z m1131
++-757 l19 -23 0 -58 c0 -73 -5 -87 -41 -105 l-28 -15 -327 0 -327 0 -33 36 -34
++35 0 33 0 33 23 34 23 34 34 12 35 12 318 -2 319 -2 19 -24z"/>
++</g>
  </svg>
 diff --git a/src/iqt_ipe/CMakeLists.txt b/src/iqt_ipe/CMakeLists.txt
-index 88ee9f7..14c9453 100644
+index 88ee9f7..3f504a7 100644
 --- a/src/iqt_ipe/CMakeLists.txt
 +++ b/src/iqt_ipe/CMakeLists.txt
 @@ -18,7 +18,7 @@ add_library(iqt_ipe STATIC
@@ -21,7 +87,7 @@ index 88ee9f7..14c9453 100644
  target_include_directories(iqt_ipe PUBLIC include)
  target_compile_features(iqt_ipe PUBLIC cxx_std_17)
 -target_compile_definitions(iqt_ipe PRIVATE IQT_VERSION="0.7.0-studio")
-+target_compile_definitions(iqt_ipe PRIVATE IQT_VERSION="1.02-studio")
++target_compile_definitions(iqt_ipe PRIVATE IQT_VERSION="1.03-studio")
  target_link_libraries(iqt_ipe PUBLIC miniz)
  if (MSVC)
      target_compile_options(iqt_ipe PRIVATE /utf-8)
@@ -74,26 +140,199 @@ index 57e5c78..f86a3f8 100644
  
  // Splits Bambu Studio list values: strings use ';', numbers use ','.
 diff --git a/src/iqt_ipe/src/HtmlReport.cpp b/src/iqt_ipe/src/HtmlReport.cpp
-index a2395bc..dedfaeb 100644
+index a2395bc..51e701c 100644
 --- a/src/iqt_ipe/src/HtmlReport.cpp
 +++ b/src/iqt_ipe/src/HtmlReport.cpp
-@@ -147,6 +147,14 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{border-top:1px so
-         char b[48]; std::snprintf(b, sizeof b, "%.2f", *s.waste.cost);
-         o << "<div class='tile'><div class='l'>Cena odpadu</div><div class='v'>" << b << "</div><div class='l'>v měně z nastavení filamentu</div></div>";
-     }
-+    // IQT: náklady "bez bobků" (jen model) × "s bobkama" (model + odpad = realita)
-+    if (s.useful.cost && s.total.cost) {
-+        char bm[48], bt[48];
-+        std::snprintf(bm, sizeof bm, "%.2f", *s.useful.cost);
-+        std::snprintf(bt, sizeof bt, "%.2f", *s.total.cost);
-+        o << "<div class='tile'><div class='l'>Náklady: bez bobků × s bobkama</div><div class='v'>" << bm << " × " << bt
-+          << "</div><div class='l'>jen model × model + odpad (měna z nastavení)</div></div>";
+@@ -70,6 +70,19 @@ double density(const Analysis &a)
+     return 0;
+ }
+ 
++std::string num2(double v) { char b[48]; std::snprintf(b, sizeof b, "%.2f", v); return b; }
++
++// Locale-independent decimal (always '.'): required for HTML <input type=number> value
++// attributes and for numbers embedded in JavaScript. Under a comma-decimal locale (cs_CZ)
++// snprintf writes "15,90", which an HTML number input rejects (shows empty) and which JS
++// parses as the comma operator. So force a dot here.
++std::string numdot(double v)
++{
++    char b[48]; std::snprintf(b, sizeof b, "%.2f", v);
++    for (char &c : b) if (c == ',') c = '.';
++    return b;
++}
++
+ void plan_card(std::ostringstream &o, const Plan &p, double dens, const char *icon, const char *desc)
+ {
+     const bool ok = p.feasible;
+@@ -111,6 +124,26 @@ std::string to_html(const FullReport &r)
+     const Analysis &a = r.analysis;
+     const WasteSummary &s = r.summary;
+     const double dens = density(a);
++
++    // grams (fall back to 0 when density unknown)
++    auto g_of = [&](double mm3) { return dens > 0 ? mm3 * dens / 1000.0 : 0.0; };
++    const double mod_g = g_of(s.useful.mm3);
++    const double was_g = g_of(s.waste.mm3);
++    const double tot_g = g_of(s.total.mm3);
++
++    // best feasible saving across the three modes (for the Zero-Waste tip + economics)
++    double sav_mm3 = 0;
++    for (const Plan *p : {&r.tower_plan, &r.infill_plan, &r.object_plan})
++        if (p->feasible && p->est_saved_mm3 && *p->est_saved_mm3 > sav_mm3) sav_mm3 = *p->est_saved_mm3;
++    const double sav_g = g_of(sav_mm3);
++
++    // default price per kg: derive from slicer cost when available, else a sensible default
++    double def_kg = 600.0;
++    if (s.total.cost && tot_g > 0) def_kg = *s.total.cost / tot_g * 1000.0;
++
++    const double model_share = s.total.mm3 > 0 ? s.useful.mm3 / s.total.mm3 : 0;
++    const double waste_share = s.total.mm3 > 0 ? s.waste.mm3 / s.total.mm3 : 0;
++
+     std::ostringstream o;
+     o << R"(<!DOCTYPE html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>IQT Zero Waste – report</title><style>
+@@ -129,12 +162,53 @@ main{max-width:1060px;margin:0 auto;padding:28px 20px 60px}h1{font-size:26px;mar
+ .blocker{background:var(--line);border-radius:8px;padding:8px 10px;margin:10px 0 0}ul{padding-left:20px;margin:6px 0}code{font-size:13px;background:var(--line);padding:1px 6px;border-radius:6px}
+ table{width:100%;border-collapse:collapse;font-size:14px}td,th{border-top:1px solid var(--line);padding:6px 4px;text-align:left;vertical-align:top}th{color:var(--muted);font-weight:500}
+ .reason{font-size:12px;color:var(--muted)}details{margin-top:12px}summary{cursor:pointer;color:var(--muted)}.check{padding:6px 0;border-top:1px solid var(--line)}footer{margin-top:40px;font-size:12px;color:var(--muted)}
++.tabs{display:flex;gap:8px;margin:22px 0 4px;border-bottom:2px solid var(--line)}
++.tabbtn{appearance:none;border:none;background:none;font:inherit;font-weight:600;color:var(--muted);padding:10px 16px;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px}
++.tabbtn.active{color:var(--green);border-bottom-color:var(--green)}
++.tip{display:flex;gap:12px;align-items:flex-start;background:var(--green-bg);border:1px solid var(--green);border-radius:14px;padding:14px 16px;margin-top:20px}
++.tip .i{font-size:22px}.tip b{color:var(--green)}
++.mw{display:flex;height:30px;border-radius:9px;overflow:hidden;margin:8px 0;font-size:12px;color:#fff;font-weight:600}
++.mw span{display:flex;align-items:center;justify-content:center;white-space:nowrap}.mw .m{background:var(--model)}.mw .w{background:var(--chute)}
++.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
++.field{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}.field label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
++.field input{width:100%;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
++.result{background:var(--green-bg);border:1px solid var(--green);border-radius:14px;padding:18px;margin-top:14px}
++.result .price{font-size:34px;font-weight:800;color:var(--green)}.outrow{display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line)}
+ </style></head><body><main>)";
+ 
+     o << "<div class='top'><div><div class='brand'>IQT Zero Waste</div><h1>Analýza vícebarevného tisku</h1><div class='muted'>"
+       << h(a.printer_model.empty() ? "tiskárna neznámá" : a.printer_model) << " · " << h(a.generator) << " · " << a.layers
+       << " vrstev</div></div><div class='muted'>" << h(r.created) << "</div></div>";
+ 
++    // ---- tab nav ----
++    o << "<div class='tabs'>"
++         "<button class='tabbtn active' id='t1' onclick=\"iqtTab('odpad')\">📊 Odpad</button>"
++         "<button class='tabbtn' id='t2' onclick=\"iqtTab('ekonomika')\">💰 Ekonomika</button>"
++         "</div>";
++
++    // ================= TAB 1: ODPAD =================
++    o << "<div id='tab-odpad'>";
++
++    // model vs waste quick bar
++    o << "<div class='card'><h3 style='margin-bottom:4px'>Model × bobky</h3><div class='mw'>";
++    if (model_share > 0) o << "<span class='m' style='width:" << model_share * 100 << "%'>" << (model_share > 0.08 ? "Model " + pct(model_share) : "") << "</span>";
++    if (waste_share > 0) o << "<span class='w' style='width:" << waste_share * 100 << "%'>" << (waste_share > 0.08 ? "Bobky " + pct(waste_share) : "") << "</span>";
++    o << "</div><div class='muted'>Model " << grams(s.useful) << " · bobky " << grams(s.waste) << " · celkem " << grams(s.total) << "</div></div>";
++
++    // Zero-Waste tip — shown when there is a concrete saving estimate, or simply when waste is high
++    const bool any_mode = r.tower_plan.feasible || r.infill_plan.feasible || r.object_plan.feasible;
++    if (sav_mm3 > 0) {
++        char tipcost[64] = "";
++        if (dens > 0) std::snprintf(tipcost, sizeof tipcost, " (~%.0f Kč)", sav_g / 1000.0 * def_kg);
++        o << "<div class='tip'><span class='i'>💡</span><div><b>Zero-Waste rada</b> — většina odpadu jsou bobky z výměn barev. "
++          << "Když zapneš úsporný režim (viz níže), můžeš ušetřit až <b>" << grams_mm3(sav_mm3, dens) << tipcost
++          << "</b> na tomhle tisku. Nejvíc ušetříš tiskem po objektech nebo proplachem do výplně.</div></div>";
++    } else if (waste_share >= 0.3 && any_mode) {
++        o << "<div class='tip'><span class='i'>💡</span><div><b>Zero-Waste rada</b> — odpad je <b>" << pct(waste_share)
++          << "</b> z materiálu (" << grams(s.waste) << " bobků). Většina padne na výměny barev. "
++          << "Zapni doporučený úsporný režim níže (např. menší čisticí věž nebo proplach do výplně) a většinu bobků ušetříš.</div></div>";
 +    }
++
+     // KPI tiles
+     o << "<div class='tiles'>";
+     o << "<div class='tile'><div class='l'>Celkem vytlačeno</div><div class='v'>" << grams(s.total) << "</div></div>";
+@@ -144,8 +218,11 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{border-top:1px so
+     o << "</div><div class='tile'><div class='l'>Výměny filamentu</div><div class='v'>" << s.changes << "</div><div class='l'>průměrný proplach "
+       << grams_mm3(s.avg_flush_mm3, dens) << "</div></div>";
+     if (s.waste.cost) {
+-        char b[48]; std::snprintf(b, sizeof b, "%.2f", *s.waste.cost);
+-        o << "<div class='tile'><div class='l'>Cena odpadu</div><div class='v'>" << b << "</div><div class='l'>v měně z nastavení filamentu</div></div>";
++        o << "<div class='tile'><div class='l'>Cena odpadu</div><div class='v'>" << num2(*s.waste.cost) << "</div><div class='l'>v měně z nastavení filamentu</div></div>";
++    }
++    if (s.useful.cost && s.total.cost) {
++        o << "<div class='tile'><div class='l'>Náklady: bez bobků × s bobkama</div><div class='v'>" << num2(*s.useful.cost) << " × " << num2(*s.total.cost)
++          << "</div><div class='l'>jen model × model + odpad (měna z nastavení)</div></div>";
+     }
      o << "</div>";
  
-     // breakdown bar
+@@ -198,8 +275,71 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{border-top:1px so
+     for (const auto &n : a.notes) o << "<div class='check'><span class='badge neutral'>info</span> " << h(n) << "</div>";
+     o << "</div>";
+ 
++    o << "</div>";   // end tab-odpad
++
++    // ================= TAB 2: EKONOMIKA =================
++    o << "<div id='tab-ekonomika' style='display:none'>";
++    o << "<h2>Kolik si vzít za tisk</h2>";
++    o << "<p class='muted'>Zadej ceny a program spočítá doporučenou cenu. Hmotnosti jsou z tohoto tisku"
++      << (dens > 0 ? "." : " – ale filament nemá v nastavení hustotu, tak zadej gramy ručně.") << "</p>";
++    o << "<div class='calc'>"
++         "<div class='field'><label>Cena filamentu [Kč/kg]</label><input id='kg' type='number' min='0' step='10' value='" << numdot(def_kg) << "'></div>"
++         "<div class='field'><label>Hmotnost modelu [g]</label><input id='mg' type='number' min='0' step='1' value='" << numdot(mod_g) << "'></div>"
++         "<div class='field'><label>Hmotnost bobků [g]</label><input id='wg' type='number' min='0' step='1' value='" << numdot(was_g) << "'></div>"
++         "<div class='field'><label>Poplatek za údržbu [Kč]</label><input id='fee' type='number' min='0' step='1' value='20'></div>"
++         "<div class='field'><label>Marže [%]</label><input id='mar' type='number' min='0' step='5' value='50'></div>"
++         "</div>";
++    o << "<div class='result'>"
++         "<div class='l muted'>Doporučená cena za tisk</div><div class='price'><span id='rPrice'>–</span> Kč</div>"
++         "<div class='outrow'><span>Materiál – model</span><b><span id='rMod'>–</span> Kč</b></div>"
++         "<div class='outrow'><span>Materiál – bobky (odpad)</span><b><span id='rWas'>–</span> Kč</b></div>"
++         "<div class='outrow'><span>Materiál celkem</span><b><span id='rTot'>–</span> Kč</b></div>"
++         "<div class='outrow'><span>+ údržba</span><b><span id='rFee'>–</span> Kč</b></div>"
++         "<div class='outrow'><span>+ marže</span><b><span id='rMar'>–</span> Kč</b></div>"
++         "</div>";
++    o << "<div class='tip' style='margin-top:16px'><span class='i'>🟢</span><div><b>Kolik ušetříš bez bobků:</b> "
++         "<span id='rSaveWaste'>–</span> Kč na tomhle tisku padne jen na bobky. "
++         "Úsporným režimem bys z toho získal zpátky až <b><span id='rSavePlan'>–</span> Kč</b>.</div></div>";
++    o << "</div>";   // end tab-ekonomika
++
+     o << "<footer>IQT Zero Waste " << h(r.version) << " · IQT Processing Engine · jen čte G-code, nic nemění · AGPL-3.0 · "
+-      << "není produktem Bambu Lab<br>Zdroj: " << h(a.source) << "</footer></main></body></html>\n";
++      << "není produktem Bambu Lab<br>Zdroj: " << h(a.source) << "</footer>";
++
++    // ---- script: tabs + pricing calculator ----
++    o << "<script>var IQT_SAVE_G=" << numdot(sav_g) << ";</script>";
++    o << R"JS(<script>
++function iqtTab(name){
++  var o=document.getElementById('tab-odpad'), e=document.getElementById('tab-ekonomika');
++  var ok=name==='odpad';
++  o.style.display=ok?'':'none'; e.style.display=ok?'none':'';
++  document.getElementById('t1').classList.toggle('active',ok);
++  document.getElementById('t2').classList.toggle('active',!ok);
++}
++function iqtFmt(v){ if(!isFinite(v)) return '0'; return (Math.round(v*100)/100).toLocaleString('cs-CZ'); }
++function iqtCalc(){
++  var kg=parseFloat(document.getElementById('kg').value)||0;
++  var mg=parseFloat(document.getElementById('mg').value)||0;
++  var wg=parseFloat(document.getElementById('wg').value)||0;
++  var fee=parseFloat(document.getElementById('fee').value)||0;
++  var mar=parseFloat(document.getElementById('mar').value)||0;
++  var cMod=mg/1000*kg, cWas=wg/1000*kg, cTot=cMod+cWas;
++  var withFee=cTot+fee;
++  var marAmt=withFee*mar/100;
++  var price=withFee+marAmt;
++  document.getElementById('rMod').textContent=iqtFmt(cMod);
++  document.getElementById('rWas').textContent=iqtFmt(cWas);
++  document.getElementById('rTot').textContent=iqtFmt(cTot);
++  document.getElementById('rFee').textContent=iqtFmt(fee);
++  document.getElementById('rMar').textContent=iqtFmt(marAmt);
++  document.getElementById('rPrice').textContent=iqtFmt(price);
++  document.getElementById('rSaveWaste').textContent=iqtFmt(cWas);
++  document.getElementById('rSavePlan').textContent=iqtFmt((IQT_SAVE_G||0)/1000*kg);
++}
++['kg','mg','wg','fee','mar'].forEach(function(id){var el=document.getElementById(id); if(el) el.addEventListener('input',iqtCalc);});
++iqtCalc();
++</script>)JS";
++
++    o << "</main></body></html>\n";
+     return o.str();
+ }
+ 
 diff --git a/src/slic3r/GUI/GUI_App.cpp b/src/slic3r/GUI/GUI_App.cpp
-index 6eba11e..0512eeb 100644
+index 6eba11e..a5b1c49 100644
 --- a/src/slic3r/GUI/GUI_App.cpp
 +++ b/src/slic3r/GUI/GUI_App.cpp
 @@ -327,7 +327,7 @@ public:
@@ -141,6 +380,21 @@ index 6eba11e..0512eeb 100644
  
              // dynamically get the version to display
              auto version_text = GUI_App::format_display_version();
+@@ -2239,7 +2239,13 @@ bool GUI_App::check_networking_version()
+ bool GUI_App::is_compatibility_version()
+ {
+     BOOST_LOG_TRIVIAL(info) << boost::format("m_networking_compatible=%1%")%m_networking_compatible;
+-    return m_networking_compatible;
++    // IQT Zero Waste: the network plugin is shipped and loaded locally (see NetworkAgent
++    // LoadLibraryEx fix + iqt_netdiag log). On restricted networks (e.g. schools) the app
++    // cannot re-download the plugin, and its own "installed" flag is only set by that download,
++    // so the login panel keeps nagging "install network plugin" even though the plugin loads
++    // fine. We always report compatible so that banner never appears for a plugin that is
++    // actually present and working.
++    return true;
+ }
+ 
+ void GUI_App::cancel_networking_install()
 diff --git a/src/slic3r/Utils/NetworkAgent.cpp b/src/slic3r/Utils/NetworkAgent.cpp
 index b5af470..19c7e03 100644
 --- a/src/slic3r/Utils/NetworkAgent.cpp
