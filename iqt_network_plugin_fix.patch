@@ -146,15 +146,15 @@ index 2d4b940..19c7e03 100644
 +++ b/src/iqt_ipe/src/HtmlReport.cpp
 @@ -147,6 +147,14 @@
          char b[48]; std::snprintf(b, sizeof b, "%.2f", *s.waste.cost);
-         o << "<div class='tile'><div class='l'>Cena odpadu</div><div class='v'>" << b << "</div><div class='l'>v mÄnÄ z nastavenÃ­ filamentu</div></div>";
+         o << "<div class='tile'><div class='l'>Cena odpadu</div><div class='v'>" << b << "</div><div class='l'>v měně z nastavení filamentu</div></div>";
      }
-+    // IQT: nÃ¡klady "bez bobkÅ¯" (jen model) Ã "s bobkama" (model + odpad = realita)
++    // IQT: náklady "bez bobků" (jen model) × "s bobkama" (model + odpad = realita)
 +    if (s.useful.cost && s.total.cost) {
 +        char bm[48], bt[48];
 +        std::snprintf(bm, sizeof bm, "%.2f", *s.useful.cost);
 +        std::snprintf(bt, sizeof bt, "%.2f", *s.total.cost);
-+        o << "<div class='tile'><div class='l'>NÃ¡klady: bez bobkÅ¯ Ã s bobkama</div><div class='v'>" << bm << " Ã " << bt
-+          << "</div><div class='l'>jen model Ã model + odpad (mÄna z nastavenÃ­)</div></div>";
++        o << "<div class='tile'><div class='l'>Náklady: bez bobků × s bobkama</div><div class='v'>" << bm << " × " << bt
++          << "</div><div class='l'>jen model × model + odpad (měna z nastavení)</div></div>";
 +    }
      o << "</div>";
  
