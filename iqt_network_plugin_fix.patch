@@ -79,7 +79,7 @@ index b8781be..1edc834 100644
 +</g>
  </svg>
 diff --git a/src/iqt_ipe/CMakeLists.txt b/src/iqt_ipe/CMakeLists.txt
-index 88ee9f7..86ff795 100644
+index 88ee9f7..5f38e88 100644
 --- a/src/iqt_ipe/CMakeLists.txt
 +++ b/src/iqt_ipe/CMakeLists.txt
 @@ -18,7 +18,7 @@ add_library(iqt_ipe STATIC
@@ -87,7 +87,7 @@ index 88ee9f7..86ff795 100644
  target_include_directories(iqt_ipe PUBLIC include)
  target_compile_features(iqt_ipe PUBLIC cxx_std_17)
 -target_compile_definitions(iqt_ipe PRIVATE IQT_VERSION="0.7.0-studio")
-+target_compile_definitions(iqt_ipe PRIVATE IQT_VERSION="1.03.1-studio")
++target_compile_definitions(iqt_ipe PRIVATE IQT_VERSION="1.03.2-studio")
  target_link_libraries(iqt_ipe PUBLIC miniz)
  if (MSVC)
      target_compile_options(iqt_ipe PRIVATE /utf-8)
@@ -140,7 +140,7 @@ index 57e5c78..f86a3f8 100644
  
  // Splits Bambu Studio list values: strings use ';', numbers use ','.
 diff --git a/src/iqt_ipe/src/HtmlReport.cpp b/src/iqt_ipe/src/HtmlReport.cpp
-index a2395bc..51e701c 100644
+index a2395bc..57f8fc9 100644
 --- a/src/iqt_ipe/src/HtmlReport.cpp
 +++ b/src/iqt_ipe/src/HtmlReport.cpp
 @@ -70,6 +70,19 @@ double density(const Analysis &a)
@@ -284,9 +284,9 @@ index a2395bc..51e701c 100644
 +         "<div class='outrow'><span>+ údržba</span><b><span id='rFee'>–</span> Kč</b></div>"
 +         "<div class='outrow'><span>+ marže</span><b><span id='rMar'>–</span> Kč</b></div>"
 +         "</div>";
-+    o << "<div class='tip' style='margin-top:16px'><span class='i'>🟢</span><div><b>Kolik ušetříš bez bobků:</b> "
-+         "<span id='rSaveWaste'>–</span> Kč na tomhle tisku padne jen na bobky. "
-+         "Úsporným režimem bys z toho získal zpátky až <b><span id='rSavePlan'>–</span> Kč</b>.</div></div>";
++    o << "<div class='tip' style='margin-top:16px'><span class='i'>🟢</span><div><b>Peníze v bobkách:</b> "
++         "z ceny tisku padne <b><span id='rSaveWaste'>–</span> Kč</b> jen na bobky (odpad z výměn barev). "
++         "Když zapneš úsporný režim (viz záložka Odpad), většinu z těch <span id='rSaveWaste2'>–</span> Kč ušetříš.</div></div>";
 +    o << "</div>";   // end tab-ekonomika
 +
      o << "<footer>IQT Zero Waste " << h(r.version) << " · IQT Processing Engine · jen čte G-code, nic nemění · AGPL-3.0 · "
@@ -321,7 +321,7 @@ index a2395bc..51e701c 100644
 +  document.getElementById('rMar').textContent=iqtFmt(marAmt);
 +  document.getElementById('rPrice').textContent=iqtFmt(price);
 +  document.getElementById('rSaveWaste').textContent=iqtFmt(cWas);
-+  document.getElementById('rSavePlan').textContent=iqtFmt((IQT_SAVE_G||0)/1000*kg);
++  var w2=document.getElementById('rSaveWaste2'); if(w2) w2.textContent=iqtFmt(cWas);
 +}
 +['kg','mg','wg','fee','mar'].forEach(function(id){var el=document.getElementById(id); if(el) el.addEventListener('input',iqtCalc);});
 +iqtCalc();
@@ -332,7 +332,7 @@ index a2395bc..51e701c 100644
  }
  
 diff --git a/src/slic3r/GUI/GUI_App.cpp b/src/slic3r/GUI/GUI_App.cpp
-index 6eba11e..a06860a 100644
+index 6eba11e..2ddfec8 100644
 --- a/src/slic3r/GUI/GUI_App.cpp
 +++ b/src/slic3r/GUI/GUI_App.cpp
 @@ -327,7 +327,7 @@ public:
@@ -380,7 +380,20 @@ index 6eba11e..a06860a 100644
  
              // dynamically get the version to display
              auto version_text = GUI_App::format_display_version();
-@@ -2239,7 +2239,13 @@ bool GUI_App::check_networking_version()
+@@ -1516,7 +1516,11 @@ void GUI_App::post_init()
+         }
+     }*/
+ 
+-    if (m_networking_need_update) {
++    // IQT Zero Waste: never auto-download/update the network plugin at startup. On restricted
++    // networks (e.g. a school) the download always fails and pops a confusing "failed to
++    // download plugin" dialog. The plugin is shipped locally in data_dir\plugins, so we just
++    // use what is there. (m_networking_need_update is left as-is so other checks behave normally.)
++    if (false && m_networking_need_update) {
+         //updating networking
+         int ret = updating_bambu_networking();
+         if (!ret) {
+@@ -2239,7 +2243,13 @@ bool GUI_App::check_networking_version()
  bool GUI_App::is_compatibility_version()
  {
      BOOST_LOG_TRIVIAL(info) << boost::format("m_networking_compatible=%1%")%m_networking_compatible;
@@ -395,7 +408,7 @@ index 6eba11e..a06860a 100644
  }
  
  void GUI_App::cancel_networking_install()
-@@ -4138,6 +4144,13 @@ __retry:
+@@ -4138,6 +4148,13 @@ __retry:
  
      if (create_network_agent) {
          BOOST_LOG_TRIVIAL(info) << boost::format("create network agent...");
@@ -409,11 +422,27 @@ index 6eba11e..a06860a 100644
          //std::string data_dir = wxStandardPaths::Get().GetUserDataDir().ToUTF8().data();
          std::string data_directory = data_dir();
  
+diff --git a/src/slic3r/GUI/Plater.cpp b/src/slic3r/GUI/Plater.cpp
+index 8e5e91e..99f8f8d 100644
+--- a/src/slic3r/GUI/Plater.cpp
++++ b/src/slic3r/GUI/Plater.cpp
+@@ -20893,7 +20893,10 @@ void Plater::priv::update_plugin_when_launch(wxCommandEvent &event)
+ 
+ void Plater::priv::show_install_plugin_hint(wxCommandEvent &event)
+ {
+-    notification_manager->bbl_show_plugin_install_notification(into_u8(_L("Network Plug-in is not detected. Network related features are unavailable.")));
++    // IQT Zero Waste: suppressed. The network plugin is shipped locally and cloud features are
++    // not used in the offline (SD-card) workflow, so this "plugin not detected" banner is just
++    // noise on restricted networks.
++    //notification_manager->bbl_show_plugin_install_notification(into_u8(_L("Network Plug-in is not detected. Network related features are unavailable.")));
+ }
+ 
+ void Plater::priv::show_preview_only_hint(wxCommandEvent &event)
 diff --git a/src/slic3r/Utils/NetworkAgent.cpp b/src/slic3r/Utils/NetworkAgent.cpp
-index b5af470..19c7e03 100644
+index b5af470..b76d6cf 100644
 --- a/src/slic3r/Utils/NetworkAgent.cpp
 +++ b/src/slic3r/Utils/NetworkAgent.cpp
-@@ -25,13 +25,49 @@ namespace Slic3r {
+@@ -25,13 +25,68 @@ namespace Slic3r {
  static HMODULE networking_module = NULL;
  static HMODULE source_module = NULL;
  
@@ -446,10 +475,29 @@ index b5af470..19c7e03 100644
 +    // BambuSource.dll, live555.dll, ...). Plain LoadLibraryW searches the EXE
 +    // directory instead, so the plugin's dependencies are not found and the load
 +    // fails with error 126 - which makes the app demand a plugin re-download.
-+    HMODULE module = ::LoadLibraryExW(wide_path.c_str(), NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
++    // IQT Zero Waste: also add the plugin's folder to the process DLL search path with
++    // AddDllDirectory, so that TRANSITIVE dependencies resolve too. LOAD_WITH_ALTERED_SEARCH_PATH
++    // only helps the directly-loaded DLL find its own imports; when one of those imports (e.g.
++    // agora_rtc_sdk.dll) in turn needs another sibling DLL, Windows uses the default search and
++    // fails with error 126. Registering the folder via AddDllDirectory covers the whole chain.
++    {
++        const std::size_t slash = wide_path.find_last_of(L"\\/");
++        if (slash != std::wstring::npos) {
++            const std::wstring dir = wide_path.substr(0, slash);
++            ::SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
++            ::AddDllDirectory(dir.c_str());
++        }
++    }
++    HMODULE module = ::LoadLibraryExW(wide_path.c_str(), NULL,
++                                      LOAD_LIBRARY_SEARCH_DEFAULT_DIRS | LOAD_LIBRARY_SEARCH_USER_DIRS);
      if (!module) {
 -        const DWORD error = ::GetLastError();
 -        BOOST_LOG_TRIVIAL(warning) << "LoadLibraryW failed for " << PathSanitizer::sanitize(path) << ", error = " << error;
++        const DWORD err_dirs = ::GetLastError();
++        iqt_diag("LoadLibraryEx(SEARCH_DIRS) failed err=" + std::to_string(err_dirs) + " path=" + path);
++        module = ::LoadLibraryExW(wide_path.c_str(), NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
++    }
++    if (!module) {
 +        const DWORD error_ex = ::GetLastError();
 +        iqt_diag("LoadLibraryEx(ALTERED) failed err=" + std::to_string(error_ex) + " path=" + path);
 +        // fall back to the plain loader
@@ -462,7 +510,44 @@ index b5af470..19c7e03 100644
 +            iqt_diag("LoadLibraryW OK (plain) path=" + path);
 +        }
 +    } else {
-+        iqt_diag("LoadLibraryEx(ALTERED) OK path=" + path);
++        iqt_diag("LoadLibraryEx OK path=" + path);
      }
      return module;
  }
+@@ -305,6 +360,7 @@ int NetworkAgent::initialize_network_module(bool using_backup, bool validate_cer
+ 
+     if (!networking_module) {
+         BOOST_LOG_TRIVIAL(warning) << boost::format("can not Load Library, using_backup %1%\n")%using_backup;
++        iqt_diag("initialize_network_module: FAILED (networking_module null)");
+         return -1;
+     }
+     BOOST_LOG_TRIVIAL(info) << boost::format("successfully loaded library, using_backup %1%, module %2%")%using_backup %networking_module;
+@@ -444,6 +500,7 @@ int NetworkAgent::initialize_network_module(bool using_backup, bool validate_cer
+     get_minors_decisions_ptr       = reinterpret_cast<func_get_minors_decisions>(get_network_function("bambu_network_get_minors_decisions"));
+     get_child_registration_key_ptr = reinterpret_cast<func_get_child_registration_key>(get_network_function("bambu_network_get_child_registration_key"));
+ 
++    iqt_diag(std::string("initialize_network_module: SUCCESS, create_agent_ptr=") + (create_agent_ptr ? "set" : "NULL"));
+     return 0;
+ }
+ 
+@@ -602,8 +659,11 @@ HMODULE NetworkAgent::get_bambu_source_entry()
+ void* NetworkAgent::get_bambu_source_entry()
+ #endif
+ {
+-    if ((source_module) || (!networking_module))
++    if ((source_module) || (!networking_module)) {
++        if (!networking_module)
++            iqt_diag("get_bambu_source_entry: networking_module is NULL -> returning null source");
+         return source_module;
++    }
+ 
+     //int ret = -1;
+     std::string library;
+@@ -641,6 +701,7 @@ void* NetworkAgent::get_bambu_source_entry()
+     }*/
+ #endif
+ 
++    iqt_diag(std::string("get_bambu_source_entry: ") + (source_module ? "OK (source loaded)" : "NULL (BambuSource failed to load)"));
+     return source_module;
+ }
+ 
