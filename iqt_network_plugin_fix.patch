@@ -79,7 +79,7 @@ index b8781be..1edc834 100644
 +</g>
  </svg>
 diff --git a/src/iqt_ipe/CMakeLists.txt b/src/iqt_ipe/CMakeLists.txt
-index 88ee9f7..5f38e88 100644
+index 88ee9f7..29c394f 100644
 --- a/src/iqt_ipe/CMakeLists.txt
 +++ b/src/iqt_ipe/CMakeLists.txt
 @@ -18,7 +18,7 @@ add_library(iqt_ipe STATIC
@@ -87,7 +87,7 @@ index 88ee9f7..5f38e88 100644
  target_include_directories(iqt_ipe PUBLIC include)
  target_compile_features(iqt_ipe PUBLIC cxx_std_17)
 -target_compile_definitions(iqt_ipe PRIVATE IQT_VERSION="0.7.0-studio")
-+target_compile_definitions(iqt_ipe PRIVATE IQT_VERSION="1.03.2-studio")
++target_compile_definitions(iqt_ipe PRIVATE IQT_VERSION="1.03.3-studio")
  target_link_libraries(iqt_ipe PUBLIC miniz)
  if (MSVC)
      target_compile_options(iqt_ipe PRIVATE /utf-8)
@@ -332,7 +332,7 @@ index a2395bc..57f8fc9 100644
  }
  
 diff --git a/src/slic3r/GUI/GUI_App.cpp b/src/slic3r/GUI/GUI_App.cpp
-index 6eba11e..2ddfec8 100644
+index 6eba11e..5eb4b51 100644
 --- a/src/slic3r/GUI/GUI_App.cpp
 +++ b/src/slic3r/GUI/GUI_App.cpp
 @@ -327,7 +327,7 @@ public:
@@ -408,7 +408,34 @@ index 6eba11e..2ddfec8 100644
  }
  
  void GUI_App::cancel_networking_install()
-@@ -4138,6 +4148,13 @@ __retry:
+@@ -4106,15 +4116,17 @@ __retry:
+         if (check_networking_version()) {
+             BOOST_LOG_TRIVIAL(info) << "compatibility version";
+             auto bambu_source = Slic3r::NetworkAgent::get_bambu_source_entry();
+-            if (!bambu_source) {
+-                BOOST_LOG_TRIVIAL(info) << "can not get bambu source module!";
+-                m_networking_compatible = false;
+-                if (app_config->get("installed_networking") == "1") {
+-                    m_networking_need_update = true;
+-                }
+-            }
+-            else
+-                create_network_agent = true;
++            // IQT Zero Waste: initialize_network_module already loaded bambu_networking.dll and
++            // bound all its functions (create_agent, start, connect_printer, ...). The agent that
++            // actually talks to the printer over LAN is built from THOSE functions. BambuSource.dll
++            // ("bambu_source") is only the cloud model-source plugin and is NOT needed to connect to
++            // or print on a LAN printer. On this setup get_bambu_source_entry intermittently reads
++            // the module handle as null and would (wrongly) tear the whole agent down, leaving the
++            // user unable to add or print to their printer from the PC. So we create the agent as
++            // long as the network module loaded; we never block it on the cloud source plugin.
++            (void)bambu_source;
++            m_networking_compatible = true;
++            create_network_agent = true;
+         } else {
+             if (try_backup) {
+                 int result = Slic3r::NetworkAgent::unload_network_module();
+@@ -4138,6 +4150,13 @@ __retry:
  
      if (create_network_agent) {
          BOOST_LOG_TRIVIAL(info) << boost::format("create network agent...");
