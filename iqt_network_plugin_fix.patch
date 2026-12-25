@@ -79,7 +79,7 @@ index b8781be..1edc834 100644
 +</g>
  </svg>
 diff --git a/src/iqt_ipe/CMakeLists.txt b/src/iqt_ipe/CMakeLists.txt
-index 88ee9f7..43dbb10 100644
+index 88ee9f7..ebeaabc 100644
 --- a/src/iqt_ipe/CMakeLists.txt
 +++ b/src/iqt_ipe/CMakeLists.txt
 @@ -18,7 +18,7 @@ add_library(iqt_ipe STATIC
@@ -87,7 +87,7 @@ index 88ee9f7..43dbb10 100644
  target_include_directories(iqt_ipe PUBLIC include)
  target_compile_features(iqt_ipe PUBLIC cxx_std_17)
 -target_compile_definitions(iqt_ipe PRIVATE IQT_VERSION="0.7.0-studio")
-+target_compile_definitions(iqt_ipe PRIVATE IQT_VERSION="1.03.7-studio")
++target_compile_definitions(iqt_ipe PRIVATE IQT_VERSION="1.03.8-studio")
  target_link_libraries(iqt_ipe PUBLIC miniz)
  if (MSVC)
      target_compile_options(iqt_ipe PRIVATE /utf-8)
@@ -547,18 +547,33 @@ index 6eba11e..535a509 100644
  
  void GUI_App::ShowUserLogin(bool show)
 diff --git a/src/slic3r/GUI/IQTZeroWaste.cpp b/src/slic3r/GUI/IQTZeroWaste.cpp
-index 03e69a2..f37b878 100644
+index 03e69a2..385517c 100644
 --- a/src/slic3r/GUI/IQTZeroWaste.cpp
 +++ b/src/slic3r/GUI/IQTZeroWaste.cpp
-@@ -5,6 +5,7 @@
+@@ -5,8 +5,15 @@
  #include "I18N.hpp"
  #include "GUI_App.hpp"
  #include "MainFrame.hpp"
 +#include "Notebook.hpp"
++#include "Tab.hpp"
++#include "Plater.hpp"
  #include "Widgets/WebView.hpp"
++
  #include "libslic3r/AppConfig.hpp"
++#include "libslic3r/Preset.hpp"
++#include "libslic3r/PresetBundle.hpp"
++#include "libslic3r/PrintConfig.hpp"
  
-@@ -22,18 +23,11 @@
+ #include "iqt/ipe/PostProcess.hpp"
+ 
+@@ -16,48 +23,141 @@
+ 
+ #include <wx/sizer.h>
+ #include <wx/stattext.h>
++#include <wx/button.h>
+ #include <wx/webview.h>
+ 
+ #include <thread>
  
  namespace Slic3r { namespace GUI {
  
@@ -572,7 +587,11 @@ index 03e69a2..f37b878 100644
 -        s_frame = new IQTZeroWasteFrame(wxGetApp().mainframe);
 -    return s_frame;
 -}
--
++static const wxColour COL_SEL(39, 183, 99);     // brand green #27B763
++static const wxColour COL_UNSEL(236, 238, 237);
++static const wxColour COL_SEL_TXT(255, 255, 255);
++static const wxColour COL_UNSEL_TXT(40, 40, 40);
+ 
 -IQTZeroWasteFrame::IQTZeroWasteFrame(wxWindow *parent)
 -    : DPIFrame(parent, wxID_ANY, "IQT Zero Waste", wxDefaultPosition, wxDefaultSize,
 -               wxDEFAULT_FRAME_STYLE | wxFRAME_FLOAT_ON_PARENT, "IQTZeroWaste")
@@ -580,21 +599,120 @@ index 03e69a2..f37b878 100644
 +    : wxPanel(parent, wxID_ANY)
  {
      SetBackgroundColour(*wxWHITE);
-     auto *sizer = new wxBoxSizer(wxVERTICAL);
-@@ -42,22 +36,24 @@ IQTZeroWasteFrame::IQTZeroWasteFrame(wxWindow *parent)
+-    auto *sizer = new wxBoxSizer(wxVERTICAL);
+-    m_status = new wxStaticText(this, wxID_ANY, _L("IQT Zero Waste: slice a plate to see the analysis."));
+-    sizer->Add(m_status, 0, wxALL | wxEXPAND, FromDIP(8));
++    auto *root = new wxBoxSizer(wxVERTICAL);
++    build_controls(root);
      m_web = WebView::CreateWebView(this, "about:blank", "IQTZeroWaste");
-     if (m_web) sizer->Add(m_web, 1, wxEXPAND);
-     SetSizer(sizer);
+-    if (m_web) sizer->Add(m_web, 1, wxEXPAND);
+-    SetSizer(sizer);
 -    SetSize(FromDIP(wxSize(1100, 860)));
 -    CenterOnParent();
 -    // Closing only hides the window; it is reused for the next slicing.
 -    Bind(wxEVT_CLOSE_WINDOW, [this](wxCloseEvent &e) {
 -        if (e.CanVeto()) { e.Veto(); Hide(); } else { s_frame = nullptr; e.Skip(); }
 -    });
++    if (m_web) root->Add(m_web, 1, wxEXPAND | wxTOP, FromDIP(6));
++    SetSizer(root);
++    update_mode_ui();
 +    Layout();
++}
++
++void IQTZeroWastePanel::build_controls(wxBoxSizer *root)
++{
++    auto *title = new wxStaticText(this, wxID_ANY, _L("IQT Zero Waste"));
++    wxFont tf = title->GetFont(); tf.SetPointSize(tf.GetPointSize() + 4); tf.MakeBold();
++    title->SetFont(tf);
++    title->SetForegroundColour(COL_SEL);
++    root->Add(title, 0, wxLEFT | wxTOP, FromDIP(10));
++
++    auto *sub = new wxStaticText(this, wxID_ANY,
++        _L("Choose how purge is handled — this really reduces wasted filament:"));
++    root->Add(sub, 0, wxLEFT | wxTOP, FromDIP(10));
++
++    auto *row = new wxBoxSizer(wxHORIZONTAL);
++    m_btn_tower  = new wxButton(this, wxID_ANY, _L("Wipe tower"));
++    m_btn_infill = new wxButton(this, wxID_ANY, _L("Flush into infill"));
++    m_btn_object = new wxButton(this, wxID_ANY, _L("Flush into objects"));
++    for (wxButton *b : {m_btn_tower, m_btn_infill, m_btn_object})
++        row->Add(b, 0, wxRIGHT, FromDIP(8));
++    root->Add(row, 0, wxLEFT | wxTOP, FromDIP(10));
++
++    m_mode_desc = new wxStaticText(this, wxID_ANY, "");
++    root->Add(m_mode_desc, 0, wxLEFT | wxTOP | wxRIGHT, FromDIP(10));
++
++    m_status = new wxStaticText(this, wxID_ANY,
++        _L("IQT Zero Waste: slice a plate to see the analysis."));
++    root->Add(m_status, 0, wxALL, FromDIP(10));
++
++    m_btn_tower->Bind(wxEVT_BUTTON,  [this](wxCommandEvent &) { set_mode(MODE_TOWER); });
++    m_btn_infill->Bind(wxEVT_BUTTON, [this](wxCommandEvent &) { set_mode(MODE_INFILL); });
++    m_btn_object->Bind(wxEVT_BUTTON, [this](wxCommandEvent &) { set_mode(MODE_OBJECT); });
++}
++
++void IQTZeroWastePanel::update_mode_ui()
++{
++    struct { wxButton *b; int m; } items[] = {
++        {m_btn_tower, MODE_TOWER}, {m_btn_infill, MODE_INFILL}, {m_btn_object, MODE_OBJECT}
++    };
++    for (auto &it : items) {
++        if (!it.b) continue;
++        bool sel = (it.m == m_mode);
++        it.b->SetBackgroundColour(sel ? COL_SEL : COL_UNSEL);
++        it.b->SetForegroundColour(sel ? COL_SEL_TXT : COL_UNSEL_TXT);
++        it.b->Refresh();
++    }
++    wxString d;
++    switch (m_mode) {
++    case MODE_INFILL:
++        d = _L("Flush into infill: purge is hidden inside the model's infill instead of a tower — far fewer purge blobs. Best when the model has enough infill.");
++        break;
++    case MODE_OBJECT:
++        d = _L("Flush into objects: purge goes into the printed objects. Add a sacrificial object if you want to protect your main print.");
++        break;
++    default:
++        d = _L("Wipe tower: the classic way — purge builds a separate tower. Reliable, but makes the most waste.");
++        break;
++    }
++    if (m_mode_desc) m_mode_desc->SetLabel(d);
++    Layout();
++}
++
++void IQTZeroWastePanel::set_mode(int mode)
++{
++    m_mode = mode;
++    update_mode_ui();
++    apply_mode_config(mode);
  }
  
 -void IQTZeroWasteFrame::on_dpi_changed(const wxRect &) { Layout(); Refresh(); }
++void IQTZeroWastePanel::apply_mode_config(int mode)
++{
++    PresetBundle *bundle = wxGetApp().preset_bundle;
++    if (!bundle) return;
++
++    const bool infill = (mode == MODE_INFILL);
++    const bool object = (mode == MODE_OBJECT);
++    const bool tower  = (mode == MODE_TOWER) || infill; // keep tower on except pure object mode
++
++    DynamicPrintConfig &cfg = bundle->prints.get_edited_preset().config;
++    cfg.set_key_value("flush_into_infill",  new ConfigOptionBool(infill));
++    cfg.set_key_value("flush_into_objects", new ConfigOptionBool(object));
++    cfg.set_key_value("enable_prime_tower", new ConfigOptionBool(tower));
+ 
+-void IQTZeroWasteFrame::show_message(const wxString &msg)
++    if (Tab *tab = wxGetApp().get_tab(Preset::TYPE_PRINT)) {
++        tab->reload_config();
++        tab->update_dirty();
++    }
++    if (wxGetApp().plater()) {
++        wxGetApp().plater()->on_config_change(bundle->full_config());
++        wxGetApp().plater()->schedule_background_process();
++    }
++    show_message(_L("IQT Zero Waste: purge mode changed — slice again to see the new waste."));
++}
++
 +IQTZeroWastePanel *IQTZeroWastePanel::create(wxWindow *parent)
 +{
 +    s_nb = dynamic_cast<Notebook *>(parent);
@@ -603,8 +721,7 @@ index 03e69a2..f37b878 100644
 +}
 +
 +IQTZeroWastePanel *IQTZeroWastePanel::get() { return s_panel; }
- 
--void IQTZeroWasteFrame::show_message(const wxString &msg)
++
 +void IQTZeroWastePanel::show_message(const wxString &msg)
  {
      if (m_status) m_status->SetLabel(msg);
@@ -615,7 +732,7 @@ index 03e69a2..f37b878 100644
  {
      m_last_report = report_path_utf8;
      show_message(_L("IQT Zero Waste: analysis of the last slicing (the G-code is only read, never changed)."));
-@@ -66,23 +62,24 @@ void IQTZeroWasteFrame::show_report(const std::string &report_path_utf8)
+@@ -66,25 +166,24 @@ void IQTZeroWasteFrame::show_report(const std::string &report_path_utf8)
          url.Replace("\\", "/");
          WebView::LoadUrl(m_web, url);
      }
@@ -641,14 +758,19 @@ index 03e69a2..f37b878 100644
  {
      AppConfig *cfg = wxGetApp().app_config;
 -    // Off switch for users who do not want the window: app config "iqt_zero_waste_auto" = "false".
-+    // Off switch: app config "iqt_zero_waste_auto" = "false" stops the auto-analysis.
      if (cfg && cfg->get("iqt_zero_waste_auto") == "false") return;
      if (gcode_path.empty()) return;
 +    if (!s_panel) return;
  
-     // Bambu Studio keeps native (ANSI on Windows) paths; IPE expects UTF-8.
+-    // Bambu Studio keeps native (ANSI on Windows) paths; IPE expects UTF-8.
      const std::string utf8 = boost::nowide::narrow(boost::filesystem::path(gcode_path).wstring());
-@@ -100,14 +97,12 @@ void IQTZeroWasteFrame::on_slicing_finished(const std::string &gcode_path)
+ 
+     iqt::ipe::PostProcessOptions opt;
+@@ -96,18 +195,15 @@ void IQTZeroWasteFrame::on_slicing_finished(const std::string &gcode_path)
+         if (!factor.empty()) opt.plan.tower_purge_factor = std::atof(factor.c_str());
+     }
+ 
+-    // The analysis reads the whole G-code; keep the UI responsive.
      std::thread([utf8, opt]() {
          iqt::ipe::PostProcessResult r = iqt::ipe::run_postprocess(utf8, opt);
          wxGetApp().CallAfter([r]() {
@@ -667,10 +789,10 @@ index 03e69a2..f37b878 100644
      }).detach();
  }
 diff --git a/src/slic3r/GUI/IQTZeroWaste.hpp b/src/slic3r/GUI/IQTZeroWaste.hpp
-index f98b1a4..aa75bea 100644
+index f98b1a4..e93f548 100644
 --- a/src/slic3r/GUI/IQTZeroWaste.hpp
 +++ b/src/slic3r/GUI/IQTZeroWaste.hpp
-@@ -3,7 +3,7 @@
+@@ -3,37 +3,50 @@
  #ifndef slic3r_GUI_IQTZeroWaste_hpp_
  #define slic3r_GUI_IQTZeroWaste_hpp_
  
@@ -679,7 +801,9 @@ index f98b1a4..aa75bea 100644
  
  #include <string>
  
-@@ -12,23 +12,25 @@ class wxStaticText;
+ class wxWebView;
+ class wxStaticText;
++class wxButton;
  
  namespace Slic3r { namespace GUI {
  
@@ -687,37 +811,53 @@ index f98b1a4..aa75bea 100644
 -// waste breakdown, the three saving modes and the safety check. The analysis itself is the
 -// IQT Processing Engine (src/iqt_ipe), which only reads the sliced G-code.
 -class IQTZeroWasteFrame : public DPIFrame
-+// A panel that lives as its own tab in the main tab bar (next to Device / Preview)
-+// and shows the IQT Zero Waste report of the last slicing: waste breakdown, the
-+// saving modes and the safety check. The analysis is the IQT Processing Engine
-+// (src/iqt_ipe), which only reads the sliced G-code. No floating pop-up window.
++// A panel that lives as its own tab in the main tab bar (next to Device / Preview).
++// Top: a control strip ("kolonka") to choose the purge mode — wipe tower,
++// flush into infill, or flush into objects — which really reduces purge waste.
++// Bottom: the IQT Zero Waste report of the last slicing (waste + economy tabs).
++// The analysis is the IQT Processing Engine (src/iqt_ipe), which only reads G-code.
 +class IQTZeroWastePanel : public wxPanel
  {
  public:
 -    // Called by Plater after every successful slicing (G-code path in the native encoding).
 +    explicit IQTZeroWastePanel(wxWindow *parent);
 +
-+    // Build (once) the single panel and return it so MainFrame can AddPage it.
 +    static IQTZeroWastePanel *create(wxWindow *parent);
 +    static IQTZeroWastePanel *get();
 +
-+    // Called by Plater after every successful slicing (G-code path, native encoding).
      static void on_slicing_finished(const std::string &gcode_path);
 -    // Menu: Help > IQT Zero Waste.
-+    // Menu: Help > IQT Zero Waste -> select this tab.
      static void show_window();
  
 -protected:
 -    void on_dpi_changed(const wxRect &suggested_rect) override;
--
++    enum PurgeMode { MODE_TOWER = 0, MODE_INFILL = 1, MODE_OBJECT = 2 };
+ 
  private:
 -    explicit IQTZeroWasteFrame(wxWindow *parent);
 -    static IQTZeroWasteFrame *instance(bool create);
++    void build_controls(wxBoxSizer *root);
++    void set_mode(int mode);          // select + apply
++    void apply_mode_config(int mode); // write to print preset + reslice
++    void update_mode_ui();
++
      void show_report(const std::string &report_path_utf8);
      void show_message(const wxString &msg);
  
+-    wxWebView    *m_web    = nullptr;
+-    wxStaticText *m_status = nullptr;
++    wxWebView    *m_web        = nullptr;
++    wxStaticText *m_status     = nullptr;
++    wxStaticText *m_mode_desc  = nullptr;
++    wxButton     *m_btn_tower  = nullptr;
++    wxButton     *m_btn_infill = nullptr;
++    wxButton     *m_btn_object = nullptr;
++    int           m_mode       = MODE_TOWER;
+     std::string   m_last_report;
+ };
+ 
 diff --git a/src/slic3r/GUI/MainFrame.cpp b/src/slic3r/GUI/MainFrame.cpp
-index 3c7851e..e894526 100644
+index 3c7851e..cf27fb4 100644
 --- a/src/slic3r/GUI/MainFrame.cpp
 +++ b/src/slic3r/GUI/MainFrame.cpp
 @@ -1670,6 +1670,13 @@ void MainFrame::init_tabpanel()
@@ -728,7 +868,7 @@ index 3c7851e..e894526 100644
 +        // IQT Zero Waste report as its own tab (fork), next to Device.
 +        PERF_TRACE("startup.mainframe.iqt_zero_waste");
 +        auto *iqt_panel = IQTZeroWastePanel::create(m_tabpanel);
-+        m_tabpanel->AddPage(iqt_panel, _L("IQT Zero Waste"), std::string("tab_monitor_active"), std::string("tab_monitor_active"), false);
++        m_tabpanel->AddPage(iqt_panel, _L("IQT Zero Waste"), std::string("tab_iqt_active"), std::string("tab_iqt_active"), false);
 +    }
 +
      {
