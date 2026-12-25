@@ -1,0 +1,3572 @@
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index 64dbc1a..fceaf06 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -9,6 +9,7 @@ add_subdirectory(boost)
+ add_subdirectory(clipper)
+ add_subdirectory(clipper2)
+ add_subdirectory(miniz)
++add_subdirectory(iqt_ipe)   # IQT Zero Waste
+ add_subdirectory(minilzo)
+ add_subdirectory(glu-libtess)
+ add_subdirectory(qhull)
+diff --git a/src/iqt_ipe/CMakeLists.txt b/src/iqt_ipe/CMakeLists.txt
+new file mode 100644
+index 0000000..88ee9f7
+--- /dev/null
++++ b/src/iqt_ipe/CMakeLists.txt
+@@ -0,0 +1,29 @@
++# IQT Zero Waste – IQT Processing Engine inside the Bambu Studio fork.
++# The standalone project (with tests, CLI and bundled miniz) lives in iqt-zero-waste/ipe.
++project(iqt_ipe LANGUAGES C CXX)
++
++add_library(iqt_ipe STATIC
++    src/GCodeAnalyzer.cpp
++    src/Savings.cpp
++    src/Materials.cpp
++    src/Validator.cpp
++    src/Archive.cpp
++    src/Report.cpp
++    src/Plan.cpp
++    src/Session.cpp
++    src/History.cpp
++    src/Tower.cpp
++    src/Scene.cpp
++    src/HtmlReport.cpp
++    src/PostProcess.cpp)
++target_include_directories(iqt_ipe PUBLIC include)
++target_compile_features(iqt_ipe PUBLIC cxx_std_17)
++target_compile_definitions(iqt_ipe PRIVATE IQT_VERSION="0.7.0-studio")
++target_link_libraries(iqt_ipe PUBLIC miniz)
++if (MSVC)
++    target_compile_options(iqt_ipe PRIVATE /utf-8)
++    target_compile_definitions(iqt_ipe PUBLIC _USE_MATH_DEFINES NOMINMAX)
++endif()
++if (WIN32)
++    target_link_libraries(iqt_ipe PUBLIC shell32)
++endif()
+diff --git a/src/iqt_ipe/include/iqt/ipe/Archive.hpp b/src/iqt_ipe/include/iqt/ipe/Archive.hpp
+new file mode 100644
+index 0000000..921fbf2
+--- /dev/null
++++ b/src/iqt_ipe/include/iqt/ipe/Archive.hpp
+@@ -0,0 +1,38 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++//
++// Reads Bambu Studio's sliced project (.gcode.3mf): Metadata/plate_N.gcode and
++// Metadata/slice_info.config (verified in bbs_3mf.cpp: SLICE_INFO_CONFIG_FILE, used_g).
++#pragma once
++
++#include "Types.hpp"
++
++#include <stdexcept>
++#include <string>
++#include <vector>
++
++namespace iqt::ipe {
++
++struct PlateGCode {
++    int         plate = 0;          // 1-based as in the file name
++    std::string entry;              // "Metadata/plate_1.gcode"
++    std::string gcode;
++    std::optional<double> slicer_used_g;  // sum of used_g from slice_info.config for this plate
++    std::map<int, std::string> object_names;   // identify_id -> name (slice_info.config)
++};
++
++class ArchiveError : public std::runtime_error {
++public:
++    using std::runtime_error::runtime_error;
++};
++
++std::vector<PlateGCode> read_gcode_3mf(const std::string &path);
++
++// Parses slice_info.config text and returns plate index -> sum(used_g). Exposed for tests.
++std::map<int, double> parse_slice_info_used_g(const std::string &xml);
++// plate index -> (identify_id -> object name)
++std::map<int, std::map<int, std::string>> parse_slice_info_objects(const std::string &xml);
++
++// Analyze a .gcode or .gcode.3mf file. Returns one Analysis per plate.
++std::vector<Analysis> analyze_file(const std::string &path);
++
++} // namespace iqt::ipe
+diff --git a/src/iqt_ipe/include/iqt/ipe/GCodeAnalyzer.hpp b/src/iqt_ipe/include/iqt/ipe/GCodeAnalyzer.hpp
+new file mode 100644
+index 0000000..d47cc13
+--- /dev/null
++++ b/src/iqt_ipe/include/iqt/ipe/GCodeAnalyzer.hpp
+@@ -0,0 +1,81 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#pragma once
++
++#include "Types.hpp"
++
++#include <istream>
++#include <string>
++#include <string_view>
++
++namespace iqt::ipe {
++
++// Streaming analyzer of G-code produced by Bambu Studio.
++//
++// It relies only on tags that Bambu Studio writes itself (verified in the source,
++// see docs/ANALYZA_FAZE1.md):
++//   "; FEATURE: <role>"                (GCodeProcessor ETags::Role, ExtrusionEntity::role_to_string)
++//   "; CHANGE_LAYER", "; Z_HEIGHT: z"
++//   "; FilamentChangeGCodeStart/End"   (GCode.cpp wraps every change_filament_gcode)
++//   "; FLUSH_START/END"                 real purge moves
++//   "; VFLUSH_START/END" + ";VG1 E.."   virtual purge (purge executed by firmware via M620.10)
++//   "; MACHINE_START_GCODE_END", "; MACHINE_END_GCODE_START"
++//
++// Older Bambu Studio versions (verified on real 1.8 / 1.10 output) do not write
++// FilamentChangeGCodeStart/End nor MACHINE_START_GCODE_END. Fallbacks:
++//   - a change is the block "M620 S<n>A" ... "M621 S<n>A" after the first filament is loaded
++//   - start G-code ends at the first "; CHANGE_LAYER"; role "Custom" counts as start/end G-code
++//   "; CONFIG_BLOCK_START/END" with "; key = value"
++class GCodeAnalyzer {
++public:
++    GCodeAnalyzer();
++
++    void feed_line(std::string_view line);
++    void feed(std::istream &in);
++    void feed_text(std::string_view text);
++
++    // Finish and return the result. The analyzer must not be used afterwards.
++    Analysis finish();
++
++private:
++    void on_comment(std::string_view c);
++    void on_command(std::string_view cmd);
++    void on_config(std::string_view key, std::string_view value);
++    void add_extrusion(double e_mm, bool has_xy = true);
++    double area_mm2(int filament) const;
++    void begin_change();
++    void end_change();
++    Category current_category() const;
++
++    Analysis    m_a;
++    bool        m_relative_e   = false;
++    double      m_e_pos        = 0;   // absolute mode position
++    double      m_retracted    = 0;   // pending retraction to be restored before counting extrusion
++    int         m_tool         = -1;
++    std::string m_role;
++    bool        m_in_config    = false;
++    bool        m_in_start     = true;  // until "; MACHINE_START_GCODE_END"
++    bool        m_in_end       = false; // after "; MACHINE_END_GCODE_START"
++    bool        m_in_change    = false;
++    bool        m_in_flush     = false;
++    bool        m_in_vflush    = false;
++    bool        m_saw_start_end_tag = false;
++    ToolChange  m_cur_change;
++    double      m_z = 0;
++    double      m_flush_e_mm = 0;     // E (mm of filament) inside the current change, real flush
++    double      m_vflush_e_mm = 0;    // E inside the current change, virtual flush
++    double      m_other_e_mm = 0;
++    int         m_pending_to = -1;
++    bool        m_any_real_flush = false;
++    bool        m_change_by_tag = false;      // current change opened by "; FilamentChangeGCodeStart"
++    bool        m_saw_change_tag = false;     // file uses the wrapper tags (Bambu Studio >= 2.x)
++    bool        m_used_bracket_fallback = false;
++    bool        m_start_by_heuristic = false;
++    bool        m_nozzle_change_pending = false;
++    int         m_object = -1;   // current label id between start/stop printing object
++    bool        m_any_virtual_flush = false;
++};
++
++// Convenience helpers.
++Analysis analyze_gcode_text(std::string_view text, const std::string &source = {});
++
++} // namespace iqt::ipe
+diff --git a/src/iqt_ipe/include/iqt/ipe/History.hpp b/src/iqt_ipe/include/iqt/ipe/History.hpp
+new file mode 100644
+index 0000000..47c0226
+--- /dev/null
++++ b/src/iqt_ipe/include/iqt/ipe/History.hpp
+@@ -0,0 +1,45 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++//
++// Optional statistics history. Off by default. Stores only numbers per print
++// (no file names, paths, object names or account data), one JSON object per line.
++#pragma once
++
++#include <map>
++#include <string>
++#include <vector>
++
++namespace iqt::ipe {
++
++struct HistoryEntry {
++    std::string date;            // "YYYY-MM-DD"
++    std::string printer_model;
++    std::string mode;            // mode_key() or "none"
++    double waste_before_g = 0;
++    double waste_after_g  = 0;
++    std::map<std::string, double> saved_g_by_material;   // "PLA" -> grams
++};
++
++struct HistoryTotals {
++    std::size_t prints = 0;
++    std::size_t optimized_prints = 0;       // prints with saved > 0
++    double waste_before_g = 0, waste_after_g = 0, saved_g = 0;
++    std::map<std::string, double> saved_g_by_material;
++};
++
++class HistoryStore {
++public:
++    HistoryStore(std::string path, bool enabled) : m_path(std::move(path)), m_enabled(enabled) {}
++    bool enabled() const { return m_enabled; }
++    bool record(const HistoryEntry &e) const;          // false if disabled or write failed
++    std::vector<HistoryEntry> load() const;            // malformed lines are skipped
++    HistoryTotals totals() const;
++    bool clear() const;                                // deletes the file
++private:
++    std::string m_path;
++    bool m_enabled;
++};
++
++std::string history_line(const HistoryEntry &e);      // exposed for tests
++bool parse_history_line(const std::string &line, HistoryEntry &out);
++
++} // namespace iqt::ipe
+diff --git a/src/iqt_ipe/include/iqt/ipe/HtmlReport.hpp b/src/iqt_ipe/include/iqt/ipe/HtmlReport.hpp
+new file mode 100644
+index 0000000..ba8def6
+--- /dev/null
++++ b/src/iqt_ipe/include/iqt/ipe/HtmlReport.hpp
+@@ -0,0 +1,34 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++//
++// Self-contained HTML report (phase 6): the IQT Zero Waste "panel" that Bambu Studio opens after slicing
++// through its post-processing hook. No external resources, works offline.
++#pragma once
++
++#include "Plan.hpp"
++#include "Savings.hpp"
++#include "Tower.hpp"
++#include "Types.hpp"
++#include "Validator.hpp"
++
++#include <string>
++
++namespace iqt::ipe {
++
++struct FullReport {
++    Analysis          analysis;
++    WasteSummary      summary;
++    ValidationResult  checks;
++    TowerReport       tower;
++    Plan              tower_plan;
++    Plan              infill_plan;
++    Plan              object_plan;
++    std::string       created;      // "2026-12-20 20:15"
++    std::string       version;      // IQT version
++};
++
++FullReport build_full_report(Analysis a, const SummaryOptions &sopt = {}, const PlanOptions &popt = {},
++                             const SceneHints &hints = {});
++
++std::string to_html(const FullReport &r);
++
++} // namespace iqt::ipe
+diff --git a/src/iqt_ipe/include/iqt/ipe/Materials.hpp b/src/iqt_ipe/include/iqt/ipe/Materials.hpp
+new file mode 100644
+index 0000000..99144de
+--- /dev/null
++++ b/src/iqt_ipe/include/iqt/ipe/Materials.hpp
+@@ -0,0 +1,32 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++//
++// Material compatibility for purging one filament into a part printed with another.
++// Principle from the specification: nothing is compatible unless verified. Unknown
++// pairs are "Unverified" and the safety layer treats them as NOT allowed.
++#pragma once
++
++#include <string>
++#include <string_view>
++
++namespace iqt::ipe {
++
++enum class Compat { Compatible, Incompatible, Unverified };
++
++const char *compat_key(Compat c);
++
++// "PLA-CF" -> "PLA", "PETG HF" -> "PETG", "PLA-S" -> "PLA-S" (support), lowercase input accepted.
++std::string material_family(std::string_view filament_type);
++
++bool is_soluble_or_support(std::string_view filament_type);
++
++struct CompatResult {
++    Compat      compat;
++    std::string reason_key;   // stable key for translations, e.g. "different_family_poor_bond"
++    std::string reason;       // English text (UI translates by key)
++};
++
++// Can material `purged` (the old filament being flushed out) be deposited inside a part
++// printed in material `host`?
++CompatResult purge_compatibility(std::string_view purged, std::string_view host);
++
++} // namespace iqt::ipe
+diff --git a/src/iqt_ipe/include/iqt/ipe/Plan.hpp b/src/iqt_ipe/include/iqt/ipe/Plan.hpp
+new file mode 100644
+index 0000000..e6def69
+--- /dev/null
++++ b/src/iqt_ipe/include/iqt/ipe/Plan.hpp
+@@ -0,0 +1,115 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++//
++// Optimization modes (exactly one per print) and their planners.
++//
++// A planner never edits G-code. It returns a Plan: a verdict per object with reasons,
++// a list of setting changes for Bambu Studio and an ESTIMATE of the effect. The real
++// effect is always measured afterwards by re-slicing a copy of the project and
++// running compare() + validate_optimized() (see Session.hpp).
++//
++// The estimate mirrors Bambu Studio's own pipeline, verified in Print.cpp / ToolOrdering.cpp / GCode.cpp:
++//   purge = flush_matrix[from][to] * flush_multiplier
++//   purge -= capacity of flush-into extrusions on that layer   (whole extrusion entities, may overshoot -> 0)
++//   purge -= grab_length volume
++//   G-code purge = purge > 0 ? max(purge, 100 mm3) : 0
++#pragma once
++
++#include "Types.hpp"
++
++#include <string>
++#include <vector>
++
++namespace iqt::ipe {
++
++enum class Mode { ObjectPurging, InfillPurging, PrimeTower };
++const char *mode_key(Mode m);
++
++// Per-layer material an object offers for flushing (filled by the fork adapter from PrintObject layers).
++struct LayerCapacity {
++    int    layer = 0;
++    double sparse_infill_mm3 = 0;   // erInternalInfill: the only role Bambu uses for "flush into infill"
++    double other_mm3 = 0;           // walls, solid infill ...: used only by "flush into this object"
++};
++
++struct SceneObject {
++    int         id = 0;
++    std::string name;
++    int         wall_filament = 0;           // filament of the object's walls (its main material)
++    double      sparse_infill_density = 0;   // 0..1
++    bool        transparent_walls = false;   // translucent filament: mixed infill would be visible
++    bool        functional = false;          // user flag: part must not get mixed material
++    bool        allow_surface_purge = false; // user explicitly allows mixed colour on this object's surfaces
++    bool        flush_into_infill_now  = false; // current Bambu Studio per-object settings
++    bool        flush_into_objects_now = false;
++    std::vector<LayerCapacity> layers;
++};
++
++struct Scene {
++    std::vector<SceneObject>  objects;
++    bool   sequential_print   = false;  // "by object" printing: prime tower cannot be enabled -> no flush-into
++    bool   prime_tower_enabled = false;
++    double min_purge_mm3      = 100.0;  // GCode.cpp g_min_purge_volume
++    double grab_volume_mm3    = 0.0;    // grab_length * filament area (printer setting)
++};
++
++struct ObjectVerdict {
++    int    object_id = 0;
++    std::string name;
++    bool   suitable = false;
++    std::vector<std::string> reasons;   // translation keys, e.g. "material_incompatible", "transparent_walls"
++    double capacity_mm3 = 0;            // usable material in layers where changes happen
++};
++
++struct SettingChange {
++    std::string scope;       // "global" or "object:<id>"
++    std::string key;         // Bambu Studio config key, e.g. "flush_into_infill"
++    std::string new_value;
++    std::string reason_key;
++    bool        verified = true;   // false = effect not verified on a printer yet, UI must say so
++};
++
++struct Plan {
++    Mode mode = Mode::PrimeTower;
++    bool feasible = false;
++    std::vector<std::string> blockers;       // translation keys when not feasible
++    std::vector<ObjectVerdict> objects;
++    std::vector<SettingChange> changes;
++    std::vector<std::string> limitations;    // translation keys
++    // Estimate (volumes). nullopt = cannot be estimated, must be measured by re-slicing.
++    std::optional<double> est_purge_before_mm3;
++    std::optional<double> est_purge_after_mm3;
++    std::optional<double> est_saved_mm3;
++};
++
++struct PlanOptions {
++    std::vector<int> selected_objects;   // objects the user picked; empty = every suitable object
++    double min_useful_share = 0.10;
++    // Mode C: share of today's cleaning volume (chute purge + tower prime) moved into the tower.
++    // 1.0 = same cleaning as now (safe start); lower values only after a test print.
++    double tower_purge_factor = 1.0;   // object must absorb >= 10 % of the purge of changes it overlaps, else "low_capacity"
++};
++
++Plan plan_object_purging(const Analysis &a, const Scene &s, const PlanOptions &o = {});
++Plan plan_infill_purging(const Analysis &a, const Scene &s, const PlanOptions &o = {});
++// Mode C: purge into the prime tower instead of the chute (Prusa style), using official settings only:
++// flush_multiplier = 0 (no chute purge) and filament_prime_volume = cleaning volume printed into the tower.
++Plan plan_prime_tower(const Analysis &a, const Scene &s, const PlanOptions &o = {});
++// Alternative for multi-nozzle printers: Bambu's "Prime Saving" (smaller tower, chute purge unchanged).
++Plan plan_prime_saving(const Analysis &a, const Scene &s, const PlanOptions &o = {});
++Plan make_plan(Mode m, const Analysis &a, const Scene &s, const PlanOptions &o = {});
++
++} // namespace iqt::ipe
++
++namespace iqt::ipe {
++
++// Builds the Scene from a sliced G-code (phase 5): objects, per-layer sparse infill and other material,
++// wall filament, transparency and current flush settings. Inside the fork the adapter can fill it from
++// PrintObject instead; both produce the same structure.
++struct SceneHints {
++    std::vector<int> functional;      // label ids the user marked as functional parts
++    std::vector<int> allow_surface;   // label ids where the user allows mixed colour on surfaces
++};
++
++Scene scene_from_analysis(const Analysis &a, const SceneHints &hints = {});
++
++} // namespace iqt::ipe
+diff --git a/src/iqt_ipe/include/iqt/ipe/PostProcess.hpp b/src/iqt_ipe/include/iqt/ipe/PostProcess.hpp
+new file mode 100644
+index 0000000..7d90c5f
+--- /dev/null
++++ b/src/iqt_ipe/include/iqt/ipe/PostProcess.hpp
+@@ -0,0 +1,45 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++//
++// Bambu Studio post-processing hook (phase 6).
++//
++// Verified in Bambu Studio 02.09.02.62:
++//   - BackgroundSlicingProcess::finalize_gcode() runs the "post_process" scripts after EVERY slicing,
++//     on the temporary G-code, with the G-code path as the last argument (PostProcessor.cpp)
++//   - a non-zero exit code aborts slicing with an error dialog
++//   - on Windows a .exe is started directly with CreateProcessW
++//
++// Therefore this hook: never modifies the G-code, never returns non-zero, never throws.
++#pragma once
++
++#include "Plan.hpp"
++#include "Savings.hpp"
++
++#include <string>
++
++namespace iqt::ipe {
++
++struct PostProcessOptions {
++    std::string report_dir;          // empty = default per platform
++    bool   open_report = true;       // open the HTML report in the default browser
++    bool   history = false;          // optional statistics history (off by default)
++    std::string history_path;        // empty = <report_dir>/../history.jsonl
++    std::size_t keep_reports = 20;   // older reports are deleted
++    SummaryOptions summary;
++    PlanOptions plan;
++};
++
++std::string default_report_dir();
++
++// Reads "key = value" lines (open_report, history, price_per_kg, keep_reports, min_share, report_dir).
++void load_ini(const std::string &ini_path, PostProcessOptions &opt);
++
++struct PostProcessResult {
++    bool        ok = false;
++    std::string report_path;   // the written HTML report
++    std::string error;
++};
++
++// Analyse `gcode_path` (UTF-8) and write the report. Never throws.
++PostProcessResult run_postprocess(const std::string &gcode_path, const PostProcessOptions &opt);
++
++} // namespace iqt::ipe
+diff --git a/src/iqt_ipe/include/iqt/ipe/Report.hpp b/src/iqt_ipe/include/iqt/ipe/Report.hpp
+new file mode 100644
+index 0000000..0671b5f
+--- /dev/null
++++ b/src/iqt_ipe/include/iqt/ipe/Report.hpp
+@@ -0,0 +1,25 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#pragma once
++
++#include "Plan.hpp"
++#include "Savings.hpp"
++#include "Tower.hpp"
++#include "Types.hpp"
++#include "Validator.hpp"
++
++#include <string>
++
++namespace iqt::ipe {
++
++enum class Lang { cs, en };
++
++std::string to_json(const Analysis &a, const WasteSummary &s, const ValidationResult &v);
++std::string to_json(const Comparison &c, const ValidationResult &v);
++
++std::string to_text(const Analysis &a, const WasteSummary &s, const ValidationResult &v, Lang lang = Lang::cs);
++std::string to_text(const Comparison &c, const ValidationResult &v, Lang lang = Lang::cs);
++std::string to_text(const TowerReport &t, const Plan &p, double density_g_cm3, Lang lang = Lang::cs);
++std::string to_text(const Plan &p, double density_g_cm3, Lang lang = Lang::cs);   // Object / Infill purging
++std::string translate(const std::string &key, Lang lang);   // UI texts by key
++
++} // namespace iqt::ipe
+diff --git a/src/iqt_ipe/include/iqt/ipe/Savings.hpp b/src/iqt_ipe/include/iqt/ipe/Savings.hpp
+new file mode 100644
+index 0000000..8702e97
+--- /dev/null
++++ b/src/iqt_ipe/include/iqt/ipe/Savings.hpp
+@@ -0,0 +1,50 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++//
++// Waste and savings formulas. All formulas are documented in docs/VZORCE.md and
++// covered by tests/test_savings.cpp. A value that cannot be computed from real data
++// is std::nullopt, never a guess.
++#pragma once
++
++#include "Types.hpp"
++
++#include <optional>
++
++namespace iqt::ipe {
++
++struct Amount {
++    double mm3 = 0;
++    std::optional<double> g;      // nullopt if any contributing filament has unknown density
++    std::optional<double> cost;   // nullopt if price unknown (needs density and price)
++};
++
++struct WasteSummary {
++    std::array<Amount, kCategoryCount> by_category;
++    Amount total;        // everything extruded
++    Amount waste;        // prime tower + chute flush + change other   (support and start/end are listed separately)
++    Amount useful;       // model
++    Amount slicer_comparable;   // total without E-only moves outside FLUSH = what Bambu Studio reports as used filament
++    std::optional<double> waste_share;   // waste / total  (by mass if known, else by volume)
++    std::size_t changes = 0;
++    double avg_flush_mm3 = 0;           // mean purge volume per change
++};
++
++struct SummaryOptions {
++    // Price per kg used when the G-code has no filament_cost (e.g. user setting). NaN = unknown.
++    double fallback_cost_per_kg = NAN;
++};
++
++double mm3_to_g(double mm3, double density_g_cm3);   // NaN when density unknown
++
++WasteSummary summarize(const Analysis &a, const SummaryOptions &opt = {});
++
++struct Comparison {
++    WasteSummary before, after;
++    Amount waste_saved;                       // before.waste - after.waste (negative = more waste)
++    std::optional<double> waste_saved_share;  // waste_saved / before.waste
++    Amount model_delta;                       // after.model - before.model (material moved into objects/infill shows here)
++    bool same_change_sequence = false;        // tool changes identical in order
++};
++
++Comparison compare(const Analysis &before, const Analysis &after, const SummaryOptions &opt = {});
++
++} // namespace iqt::ipe
+diff --git a/src/iqt_ipe/include/iqt/ipe/Session.hpp b/src/iqt_ipe/include/iqt/ipe/Session.hpp
+new file mode 100644
+index 0000000..a5ceadf
+--- /dev/null
++++ b/src/iqt_ipe/include/iqt/ipe/Session.hpp
+@@ -0,0 +1,77 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++//
++// The IQT Zero Waste workflow as a state machine, independent of the GUI:
++//
++//   Analyze Print  -> analyze(original, scene)              state Analyzed
++//   Optimize Print -> optimize(mode)                        state Planned   (one mode only, replaces previous plan)
++//   Preview        -> preview(analysis of re-sliced copy)   state Previewed (compare + validate)
++//   Apply          -> apply()                               state Applied   (only if validation passed)
++//   Reset          -> reset()                               state Analyzed  (returns the patch that restores originals)
++//   Reject         -> reject()                              state Rejected  (original untouched)
++//   Export G-code  -> can_export()                          only after Apply with a passed validation
++//
++// The original project is never modified by IPE. apply() returns a ConfigPatch; the fork applies it
++// to the project and keeps the inverse patch, so Reset always returns to the original.
++#pragma once
++
++#include "Plan.hpp"
++#include "Savings.hpp"
++#include "Validator.hpp"
++
++#include <optional>
++#include <stdexcept>
++
++namespace iqt::ipe {
++
++enum class SessionState { Empty, Analyzed, Planned, Previewed, Applied, Rejected };
++const char *session_state_key(SessionState s);
++
++struct ConfigValue {
++    std::string scope, key, value;
++};
++
++struct ConfigPatch {
++    std::vector<ConfigValue> set;      // values to write
++};
++
++class SessionError : public std::logic_error {
++public:
++    using std::logic_error::logic_error;
++};
++
++class Session {
++public:
++    // `current` maps "scope|key" -> current value in the project, used to build the undo patch.
++    using CurrentValues = std::map<std::string, std::string>;
++
++    void analyze(Analysis original, Scene scene, CurrentValues current = {});
++    const Plan &optimize(Mode mode, const PlanOptions &opt = {});
++    const Comparison &preview(const Analysis &optimized, const ValidationOptions &vopt = {});
++    ConfigPatch apply();
++    ConfigPatch reset();
++    void reject();
++
++    bool can_export() const;
++    SessionState state() const { return m_state; }
++    const Analysis &original() const;
++    const std::optional<Plan> &plan() const { return m_plan; }
++    const std::optional<Comparison> &comparison() const { return m_cmp; }
++    const std::optional<ValidationResult> &validation() const { return m_val; }
++    std::optional<Mode> mode() const { return m_plan ? std::optional<Mode>(m_plan->mode) : std::nullopt; }
++
++    static ConfigPatch patch_from_plan(const Plan &p);
++
++private:
++    void require(bool cond, const char *what) const { if (!cond) throw SessionError(what); }
++
++    SessionState m_state = SessionState::Empty;
++    std::optional<Analysis> m_original;
++    Scene m_scene;
++    CurrentValues m_current;
++    std::optional<Plan> m_plan;
++    std::optional<Comparison> m_cmp;
++    std::optional<ValidationResult> m_val;
++    ConfigPatch m_undo;
++};
++
++} // namespace iqt::ipe
+diff --git a/src/iqt_ipe/include/iqt/ipe/Tower.hpp b/src/iqt_ipe/include/iqt/ipe/Tower.hpp
+new file mode 100644
+index 0000000..7f7e03b
+--- /dev/null
++++ b/src/iqt_ipe/include/iqt/ipe/Tower.hpp
+@@ -0,0 +1,44 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++//
++// Prime tower analysis (phase 4). Measured from G-code, plus settings from the config block.
++//
++// Verified in Bambu Studio 02.09.02.62:
++//   - per change the tower primes filament_prime_volume (default 45 mm3), hotend change filament_prime_volume_nc (60)
++//   - prime_volume_mode = Saving sets both to 15 mm3 and also sizes the tower depth with 15 (Print.cpp)
++//   - the "Prime Saving" option is offered only on multi-nozzle printers; otherwise the GUI resets it to Default (Tab.cpp)
++//   - "Fast" mode exists only where support_fast_purge_mode = 1 (A2L in current profiles); it changes the purge
++//   - the tower is printed up to the last layer with a filament change (Bambu wiki); layers without a change are "sparse"
++#pragma once
++
++#include "Types.hpp"
++
++#include <optional>
++#include <string>
++#include <vector>
++
++namespace iqt::ipe {
++
++constexpr double kBambuSavingPrimeMm3 = 15.0;   // Print.cpp: pvmSaving -> 15 mm3
++
++struct TowerReport {
++    bool   present = false;
++    double total_mm3 = 0;
++    double change_layers_mm3 = 0;   // tower material on layers with at least one change
++    double sparse_layers_mm3 = 0;   // tower material on layers without any change
++    double first_layer_mm3 = 0;     // first tower layer (includes brim)
++    std::optional<double> sparse_share;            // sparse / total
++    std::optional<double> share_of_waste;          // tower / (tower + chute + change other)
++    int    tower_layers = 0, change_layers = 0, sparse_layers = 0;
++    int    last_change_layer = -1, last_tower_layer = -1;
++
++    bool   multi_nozzle = false;
++    bool   fast_purge_supported = false;
++    std::string prime_volume_mode;                 // "Default", "Saving", "Fast" or "" if not in the file
++    std::optional<double> configured_prime_mm3;    // sum of prime volumes of all changes per settings
++    std::optional<double> est_saving_prime_mm3;    // lower bound of what Prime Saving would remove (per-change prime only)
++    std::vector<std::string> notes;                // translation keys
++};
++
++TowerReport analyze_tower(const Analysis &a);
++
++} // namespace iqt::ipe
+diff --git a/src/iqt_ipe/include/iqt/ipe/Types.hpp b/src/iqt_ipe/include/iqt/ipe/Types.hpp
+new file mode 100644
+index 0000000..2965309
+--- /dev/null
++++ b/src/iqt_ipe/include/iqt/ipe/Types.hpp
+@@ -0,0 +1,122 @@
++// IQT Zero Waste - IQT Processing Engine (IPE)
++// SPDX-License-Identifier: AGPL-3.0-or-later
++//
++// Core data types shared by all IPE modules. They carry no dependency on Bambu Studio,
++// so the same types are filled either by the G-code analyzer (standalone / CLI) or,
++// inside the IQT fork, by an adapter over GCodeProcessorResult.
++#pragma once
++
++#include <array>
++#include <cmath>
++#include <cstddef>
++#include <map>
++#include <optional>
++#include <string>
++#include <vector>
++
++namespace iqt::ipe {
++
++// Where a piece of extruded material ended up.
++enum class Category : std::size_t {
++    Model = 0,       // printed part (walls, infill, brim, skirt ...)
++    Support,         // support material (necessary, but not part of the model)
++    PrimeTower,      // prime / wipe tower
++    ChuteFlush,      // purge during a filament change (chute / "poop")
++    ChangeOther,     // other extrusion inside the filament-change block (priming, small wipes)
++    StartEnd,        // machine start / end G-code (purge lines, nozzle cleaning)
++    Count
++};
++
++constexpr std::size_t kCategoryCount = static_cast<std::size_t>(Category::Count);
++
++const char *category_key(Category c);   // stable machine key, e.g. "chute_flush"
++
++// How the filament-change purge is represented in the G-code.
++enum class FlushKind {
++    None,       // no filament change found
++    GCode,      // purge written as real "G1 E" moves between "; FLUSH_START" and "; FLUSH_END" (X1, P1 series)
++    Firmware,   // purge executed by firmware (M620.10 L...), mirrored as ";VG1 E" between "; VFLUSH_START"/"; VFLUSH_END"
++                // (X2D, H2D, H2S, H2C, P2S, A2L ...). Volumes are the slicer's figures, not a measurement.
++    Mixed
++};
++
++const char *flush_kind_key(FlushKind k);
++
++struct FilamentInfo {
++    int         index = 0;                 // 0-based filament slot in the project
++    std::string type;                      // "PLA", "PETG" ...
++    std::string color;                     // "#RRGGBB" or "#RRGGBBAA"
++    double      diameter_mm   = 1.75;
++    double      density_g_cm3 = NAN;       // NaN = unknown
++    double      cost_per_kg   = NAN;       // NaN = unknown (Bambu Studio "filament_cost")
++};
++
++struct FilamentUsage {
++    std::array<double, kCategoryCount> mm3{};   // volume per category
++    double total_mm3() const {
++        double s = 0; for (double v : mm3) s += v; return s;
++    }
++    double &operator[](Category c) { return mm3[static_cast<std::size_t>(c)]; }
++    double  operator[](Category c) const { return mm3[static_cast<std::size_t>(c)]; }
++};
++
++struct ToolChange {
++    int    seq   = 0;      // 0-based order in the print
++    int    from  = -1;     // filament index before the change (-1 = none / start)
++    int    to    = -1;     // filament index after the change
++    int    layer = 0;      // 0-based layer counter ("; CHANGE_LAYER")
++    double z     = 0;      // last "; Z_HEIGHT:" seen
++    double flush_mm3 = 0;  // purge volume of this change (real or firmware-mirrored)
++    FlushKind kind   = FlushKind::None;
++    double change_other_mm3 = 0; // other extrusion inside the change block
++    bool   nozzle_change = false;  // "; NOZZLE_CHANGE_START" inside the block (dual-nozzle printers)
++};
++
++// Raw counters used by the validator to make sure nothing machine-related disappeared.
++struct CommandCounters {
++    std::size_t m620 = 0;          // M620 S..   (AMS load/switch start)
++    std::size_t m620_other = 0;    // M620 without S, e.g. "M620 M" (enable remap) in start G-code
++    std::size_t m621 = 0;          // M621 S..A  (AMS switch end)
++    std::size_t m620_sub = 0;      // M620.x firmware commands (cut, flush, AMS settings)
++    std::size_t tool_selects = 0;  // T<n>
++    std::size_t m400 = 0;
++    std::size_t lines = 0;
++};
++
++// Per printed object (Bambu "unique label id", one per instance), measured from the G-code.
++struct ObjectUsage {
++    int         label_id = -1;
++    std::string name;                               // from slice_info.config when available
++    std::map<int, double> sparse_infill_by_layer;   // "Sparse infill" volume per layer
++    std::map<int, double> other_by_layer;           // all other model roles per layer
++    std::map<int, double> wall_by_filament;         // "Outer wall"/"Inner wall" volume per filament
++};
++
++struct Analysis {
++    std::string source;                 // file / plate name
++    std::string generator;              // e.g. "BambuStudio 02.05.00.66"
++    std::string printer_model;          // e.g. "Bambu Lab X2D"
++    std::vector<FilamentInfo> filaments;
++    std::map<int, FilamentUsage> usage; // key = filament index
++    std::vector<ToolChange> changes;
++    CommandCounters counters;
++    int    layers = 0;
++    bool   prime_tower_enabled = false; // from config block
++    bool   prime_tower_found   = false; // "; FEATURE: Prime tower" extrusion present
++    FlushKind flush_kind = FlushKind::None;
++    // Extrusion by E-only moves (no X/Y) outside a FLUSH block, e.g. start G-code purge or the refill
++    // after a long retraction. Bambu Studio's statistics (header weight, slice_info used_g) do not count
++    // them (GCodeProcessor treats them as unretract). Verified on real Bambu Studio 2.00 output.
++    std::map<int, double> eonly_outside_flush_mm3;   // per filament
++    double tower_interface_purge_raw = 0; // sum of M620.13 L values; unit not documented -> reported, never summed
++    std::optional<double> slicer_total_g;  // from slice_info.config if available (cross-check)
++    std::map<int, double> tower_by_layer;  // prime tower volume per layer index
++    std::map<int, ObjectUsage> objects;    // key = label id
++    std::map<std::string, std::string> config;  // selected keys of the CONFIG_BLOCK (see GCodeAnalyzer::on_config)
++    std::vector<std::string> notes;        // human-readable caveats found while parsing
++
++    const FilamentInfo *filament(int idx) const;
++    double total_mm3(Category c) const;
++};
++
++} // namespace iqt::ipe
+diff --git a/src/iqt_ipe/include/iqt/ipe/Util.hpp b/src/iqt_ipe/include/iqt/ipe/Util.hpp
+new file mode 100644
+index 0000000..57e5c78
+--- /dev/null
++++ b/src/iqt_ipe/include/iqt/ipe/Util.hpp
+@@ -0,0 +1,78 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#pragma once
++
++#include <cctype>
++#include <cmath>
++#include <charconv>
++#include <cstdlib>
++#include <string>
++#include <string_view>
++#include <vector>
++
++namespace iqt::ipe {
++
++inline std::string_view trim(std::string_view s)
++{
++    while (!s.empty() && std::isspace(static_cast<unsigned char>(s.front()))) s.remove_prefix(1);
++    while (!s.empty() && std::isspace(static_cast<unsigned char>(s.back()))) s.remove_suffix(1);
++    return s;
++}
++
++inline bool starts_with(std::string_view s, std::string_view p)
++{
++    return s.size() >= p.size() && s.compare(0, p.size(), p) == 0;
++}
++
++inline double to_double(std::string_view s, double fallback)
++{
++    s = trim(s);
++    if (s.empty()) return fallback;
++    std::string tmp(s);                    // strtod for portability (from_chars<double> is missing on older Apple clang)
++    char *end = nullptr;
++    double v = std::strtod(tmp.c_str(), &end);
++    if (end == tmp.c_str()) return fallback;
++    return v;
++}
++
++// Splits Bambu Studio list values: strings use ';', numbers use ','.
++inline std::vector<std::string> split_list(std::string_view v)
++{
++    v = trim(v);
++    std::vector<std::string> out;
++    char sep = v.find(';') != std::string_view::npos ? ';' : ',';
++    std::size_t pos = 0;
++    while (pos <= v.size()) {
++        std::size_t n = v.find(sep, pos);
++        if (n == std::string_view::npos) n = v.size();
++        std::string_view item = trim(v.substr(pos, n - pos));
++        if (item.size() >= 2 && item.front() == '"' && item.back() == '"') item = item.substr(1, item.size() - 2);
++        out.emplace_back(item);
++        pos = n + 1;
++    }
++    if (out.size() == 1 && out[0].empty()) out.clear();
++    return out;
++}
++
++// Finds a G-code parameter like "E1.25" in the argument part of a command.
++inline bool find_param(std::string_view args, char letter, double &out)
++{
++    std::size_t i = 0;
++    while (i < args.size()) {
++        while (i < args.size() && std::isspace(static_cast<unsigned char>(args[i]))) ++i;
++        if (i >= args.size()) break;
++        std::size_t j = i;
++        while (j < args.size() && !std::isspace(static_cast<unsigned char>(args[j]))) ++j;
++        std::string_view tok = args.substr(i, j - i);
++        if (!tok.empty() && std::toupper(static_cast<unsigned char>(tok[0])) == letter && tok.size() > 1) {
++            char c = tok[1];
++            if (std::isdigit(static_cast<unsigned char>(c)) || c == '-' || c == '.' || c == '+') {
++                double v = to_double(tok.substr(1), NAN);
++                if (v == v) { out = v; return true; }
++            }
++        }
++        i = j;
++    }
++    return false;
++}
++
++} // namespace iqt::ipe
+diff --git a/src/iqt_ipe/include/iqt/ipe/Validator.hpp b/src/iqt_ipe/include/iqt/ipe/Validator.hpp
+new file mode 100644
+index 0000000..1327355
+--- /dev/null
++++ b/src/iqt_ipe/include/iqt/ipe/Validator.hpp
+@@ -0,0 +1,45 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++//
++// Safety checks. check_print() inspects one analysis; validate_optimized() compares an
++// optimized output against the original and refuses anything that removes or weakens a
++// filament change, an AMS command or a purge.
++#pragma once
++
++#include "Types.hpp"
++
++#include <string>
++#include <vector>
++
++namespace iqt::ipe {
++
++enum class Severity { Info, Warning, Error };
++const char *severity_key(Severity s);
++
++struct Finding {
++    Severity    severity;
++    std::string code;      // stable key, e.g. "change_sequence_differs"
++    std::string message;   // English, UI translates by code
++};
++
++struct ValidationResult {
++    bool ok = true;                 // false if any Error
++    std::vector<Finding> findings;
++    void add(Severity s, std::string code, std::string msg);
++};
++
++// Bambu Studio raises any non-zero purge to at least this volume (GCode.cpp g_min_purge_volume).
++constexpr double kBambuMinPurgeMm3 = 100.0;
++
++struct ValidationOptions {
++    // Purge of every change in the optimized file must be >= original * ratio.
++    // 1.0 = purge may never be reduced. Lower values only with explicit user consent.
++    double min_flush_ratio = 1.0;
++    // Model volume per filament may not drop by more than this share (material lost from the part).
++    double model_tolerance = 0.005;
++};
++
++ValidationResult check_print(const Analysis &a);
++ValidationResult validate_optimized(const Analysis &original, const Analysis &optimized,
++                                    const ValidationOptions &opt = {});
++
++} // namespace iqt::ipe
+diff --git a/src/iqt_ipe/src/Archive.cpp b/src/iqt_ipe/src/Archive.cpp
+new file mode 100644
+index 0000000..9246de0
+--- /dev/null
++++ b/src/iqt_ipe/src/Archive.cpp
+@@ -0,0 +1,150 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include "iqt/ipe/Archive.hpp"
++#include "iqt/ipe/GCodeAnalyzer.hpp"
++#include "iqt/ipe/Util.hpp"
++
++#include "miniz.h"
++
++#include <algorithm>
++#include <cstring>
++#include <filesystem>
++#include <fstream>
++#include <iterator>
++#include <regex>
++#include <sstream>
++
++namespace iqt::ipe {
++
++static std::string read_entry(mz_zip_archive &zip, mz_uint idx)
++{
++    size_t size = 0;
++    void *p = mz_zip_reader_extract_to_heap(&zip, idx, &size, 0);
++    if (!p) throw ArchiveError("Cannot extract entry from archive.");
++    std::string s(static_cast<const char *>(p), size);
++    mz_free(p);
++    return s;
++}
++
++std::map<int, double> parse_slice_info_used_g(const std::string &xml)
++{
++    std::map<int, double> out;
++    static const std::regex plate_re(R"(<plate>([\s\S]*?)</plate>)");
++    static const std::regex index_re(R"re(<metadata\s+key="index"\s+value="(\d+)")re");
++    static const std::regex used_re(R"re(<filament\b[^>]*\bused_g="([0-9.eE+-]+)")re");
++    for (auto it = std::sregex_iterator(xml.begin(), xml.end(), plate_re); it != std::sregex_iterator(); ++it) {
++        const std::string block = (*it)[1].str();
++        std::smatch m;
++        if (!std::regex_search(block, m, index_re)) continue;
++        int plate = std::stoi(m[1].str());
++        double sum = 0;
++        for (auto f = std::sregex_iterator(block.begin(), block.end(), used_re); f != std::sregex_iterator(); ++f)
++            sum += to_double((*f)[1].str(), 0);
++        out[plate] = sum;
++    }
++    return out;
++}
++
++static std::string xml_unescape(std::string s)
++{
++    const std::pair<const char *, const char *> map[] = {{"&lt;", "<"}, {"&gt;", ">"}, {"&quot;", "\""}, {"&apos;", "'"}, {"&amp;", "&"}};
++    for (auto [from, to] : map)
++        for (std::size_t p = s.find(from); p != std::string::npos; p = s.find(from, p + 1)) s.replace(p, std::strlen(from), to);
++    return s;
++}
++
++std::map<int, std::map<int, std::string>> parse_slice_info_objects(const std::string &xml)
++{
++    std::map<int, std::map<int, std::string>> out;
++    static const std::regex plate_re(R"(<plate>([\s\S]*?)</plate>)");
++    static const std::regex index_re(R"re(<metadata\s+key="index"\s+value="(\d+)")re");
++    static const std::regex obj_re(R"re(<object\b[^>]*\bidentify_id="(\d+)"[^>]*\bname="([^"]*)")re");
++    for (auto it = std::sregex_iterator(xml.begin(), xml.end(), plate_re); it != std::sregex_iterator(); ++it) {
++        const std::string block = (*it)[1].str();
++        std::smatch m;
++        if (!std::regex_search(block, m, index_re)) continue;
++        auto &names = out[std::stoi(m[1].str())];
++        for (auto o = std::sregex_iterator(block.begin(), block.end(), obj_re); o != std::sregex_iterator(); ++o)
++            names[std::stoi((*o)[1].str())] = xml_unescape((*o)[2].str());
++    }
++    return out;
++}
++
++std::vector<PlateGCode> read_gcode_3mf(const std::string &path)
++{
++    // Read through std::filesystem with a UTF-8 path, so names with diacritics work on Windows too.
++    std::ifstream in(std::filesystem::u8path(path), std::ios::binary);
++    if (!in) throw ArchiveError("Cannot open file: " + path);
++    const std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
++    mz_zip_archive zip{};
++    if (!mz_zip_reader_init_mem(&zip, bytes.data(), bytes.size(), 0))
++        throw ArchiveError("Not a valid .3mf (zip) file: " + path);
++
++    std::vector<PlateGCode> plates;
++    std::string slice_info;
++    static const std::regex gcode_re(R"(^Metadata/plate_(\d+)\.gcode$)");
++    const mz_uint n = mz_zip_reader_get_num_files(&zip);
++    try {
++        for (mz_uint i = 0; i < n; ++i) {
++            mz_zip_archive_file_stat st;
++            if (!mz_zip_reader_file_stat(&zip, i, &st) || st.m_is_directory) continue;
++            std::string name = st.m_filename;
++            std::smatch m;
++            if (std::regex_match(name, m, gcode_re)) {
++                PlateGCode p;
++                p.plate = std::stoi(m[1].str());
++                p.entry = name;
++                p.gcode = read_entry(zip, i);
++                plates.push_back(std::move(p));
++            } else if (name == "Metadata/slice_info.config") {
++                slice_info = read_entry(zip, i);
++            }
++        }
++    } catch (...) {
++        mz_zip_reader_end(&zip);
++        throw;
++    }
++    mz_zip_reader_end(&zip);
++
++    if (plates.empty())
++        throw ArchiveError("No sliced G-code in the file. Export it with File > Export > Export sliced plate file (.gcode.3mf).");
++    auto used = parse_slice_info_used_g(slice_info);
++    auto names = parse_slice_info_objects(slice_info);
++    for (auto &p : plates) {
++        if (auto it = used.find(p.plate); it != used.end()) p.slicer_used_g = it->second;
++        if (auto it = names.find(p.plate); it != names.end()) p.object_names = it->second;
++    }
++    std::sort(plates.begin(), plates.end(), [](const auto &a, const auto &b) { return a.plate < b.plate; });
++    return plates;
++}
++
++static bool ends_with(const std::string &s, const std::string &suffix)
++{
++    if (s.size() < suffix.size()) return false;
++    return std::equal(suffix.rbegin(), suffix.rend(), s.rbegin(),
++                      [](char a, char b) { return std::tolower(static_cast<unsigned char>(a)) == b; });
++}
++
++std::vector<Analysis> analyze_file(const std::string &path)
++{
++    std::vector<Analysis> out;
++    if (ends_with(path, ".3mf")) {
++        for (auto &p : read_gcode_3mf(path)) {
++            Analysis a = analyze_gcode_text(p.gcode, path + " [plate " + std::to_string(p.plate) + "]");
++            a.slicer_total_g = p.slicer_used_g;
++            for (auto &[id, o] : a.objects)
++                if (auto n = p.object_names.find(id); n != p.object_names.end()) o.name = n->second;
++            out.push_back(std::move(a));
++        }
++        return out;
++    }
++    std::ifstream in(std::filesystem::u8path(path), std::ios::binary);
++    if (!in) throw ArchiveError("Cannot open file: " + path);
++    GCodeAnalyzer an;
++    an.feed(in);
++    Analysis a = an.finish();
++    a.source = path;
++    out.push_back(std::move(a));
++    return out;
++}
++
++} // namespace iqt::ipe
+diff --git a/src/iqt_ipe/src/GCodeAnalyzer.cpp b/src/iqt_ipe/src/GCodeAnalyzer.cpp
+new file mode 100644
+index 0000000..a6d48e3
+--- /dev/null
++++ b/src/iqt_ipe/src/GCodeAnalyzer.cpp
+@@ -0,0 +1,360 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include "iqt/ipe/GCodeAnalyzer.hpp"
++#include "iqt/ipe/Util.hpp"
++
++#include <algorithm>
++#include <cmath>
++#include <sstream>
++
++namespace iqt::ipe {
++
++const char *category_key(Category c)
++{
++    switch (c) {
++    case Category::Model:       return "model";
++    case Category::Support:     return "support";
++    case Category::PrimeTower:  return "prime_tower";
++    case Category::ChuteFlush:  return "chute_flush";
++    case Category::ChangeOther: return "change_other";
++    case Category::StartEnd:    return "start_end";
++    default:                    return "unknown";
++    }
++}
++
++const char *flush_kind_key(FlushKind k)
++{
++    switch (k) {
++    case FlushKind::None:     return "none";
++    case FlushKind::GCode:    return "gcode";
++    case FlushKind::Firmware: return "firmware";
++    case FlushKind::Mixed:    return "mixed";
++    }
++    return "none";
++}
++
++const FilamentInfo *Analysis::filament(int idx) const
++{
++    for (const auto &f : filaments)
++        if (f.index == idx) return &f;
++    return nullptr;
++}
++
++double Analysis::total_mm3(Category c) const
++{
++    double s = 0;
++    for (const auto &[idx, u] : usage) s += u[c];
++    return s;
++}
++
++GCodeAnalyzer::GCodeAnalyzer() = default;
++
++double GCodeAnalyzer::area_mm2(int filament) const
++{
++    double d = 1.75;
++    if (const FilamentInfo *f = m_a.filament(filament); f && f->diameter_mm > 0) d = f->diameter_mm;
++    return M_PI * d * d / 4.0;
++}
++
++Category GCodeAnalyzer::current_category() const
++{
++    if (m_in_flush) return Category::ChuteFlush;
++    if (m_in_change) return Category::ChangeOther;
++    if (m_in_start || m_in_end) return Category::StartEnd;
++    if (m_role == "Custom") return Category::StartEnd;   // GCode.cpp writes start/end G-code with role erCustom
++    if (m_role == "Prime tower") return Category::PrimeTower;
++    if (m_role == "Flush") return Category::ChuteFlush;
++    if (starts_with(m_role, "Support")) return Category::Support;
++    return Category::Model;
++}
++
++void GCodeAnalyzer::add_extrusion(double e_mm, bool has_xy)
++{
++    if (e_mm < 0) {                 // retraction
++        m_retracted += -e_mm;
++        return;
++    }
++    const double restored = std::min(e_mm, m_retracted);
++    m_retracted -= restored;
++    const double net = e_mm - restored;
++    if (net <= 0) return;
++
++    if (m_in_change) {
++        if (m_in_flush) { m_flush_e_mm += net; m_any_real_flush = true; }
++        else            m_other_e_mm += net;
++    }
++    const int fil = m_tool < 0 ? 0 : m_tool;   // before any tool is known: start G-code, filament 0
++    const Category cat = current_category();
++    const double vol = net * area_mm2(fil);
++    m_a.usage[fil][cat] += vol;
++    if (!has_xy && cat != Category::ChuteFlush) m_a.eonly_outside_flush_mm3[fil] += vol;
++    if (cat == Category::PrimeTower) m_a.tower_by_layer[std::max(0, m_a.layers - 1)] += vol;
++    if (cat == Category::Model && m_object >= 0) {
++        ObjectUsage &o = m_a.objects[m_object];
++        o.label_id = m_object;
++        const int layer = std::max(0, m_a.layers - 1);
++        if (m_role == "Sparse infill") o.sparse_infill_by_layer[layer] += vol;
++        else                           o.other_by_layer[layer] += vol;
++        if (m_role == "Outer wall" || m_role == "Inner wall") o.wall_by_filament[fil] += vol;
++    }
++}
++
++void GCodeAnalyzer::begin_change()
++{
++    m_in_change = true;
++    m_cur_change = ToolChange{};
++    m_cur_change.seq   = static_cast<int>(m_a.changes.size());
++    m_cur_change.from  = m_tool;
++    m_cur_change.layer = std::max(0, m_a.layers - 1);
++    m_cur_change.z     = m_z;
++    m_flush_e_mm = m_vflush_e_mm = m_other_e_mm = 0;
++    m_pending_to = -1;
++    m_cur_change.nozzle_change = m_nozzle_change_pending;
++    m_nozzle_change_pending = false;
++}
++
++void GCodeAnalyzer::end_change()
++{
++    if (!m_in_change) return;
++    m_in_change = m_in_flush = m_in_vflush = false;
++
++    int to = m_pending_to >= 0 ? m_pending_to : m_tool;
++    if (to >= 0 && to < 255 && m_tool != to) m_tool = to; // keep following extrusion on the new filament
++    m_cur_change.to = to;
++
++    const double area = area_mm2(to >= 0 ? to : 0);
++    if (m_flush_e_mm > 0 && m_vflush_e_mm > 0) m_cur_change.kind = FlushKind::Mixed;
++    else if (m_flush_e_mm > 0)                 m_cur_change.kind = FlushKind::GCode;
++    else if (m_vflush_e_mm > 0)                m_cur_change.kind = FlushKind::Firmware;
++    m_cur_change.flush_mm3 = (m_flush_e_mm + m_vflush_e_mm) * area;
++    m_cur_change.change_other_mm3 = m_other_e_mm * area;
++
++    // Virtual flush is not in the move stream, so book it here (real flush was booked per move).
++    if (m_vflush_e_mm > 0 && to >= 0 && to < 255)
++        m_a.usage[to][Category::ChuteFlush] += m_vflush_e_mm * area;
++
++    // A change with no destination (e.g. final unload T255) is not a colour change.
++    if (to >= 0 && to < 255)
++        m_a.changes.push_back(m_cur_change);
++    // Retraction state is NOT reset here: Bambu templates end with a retract of the new filament
++    // and the slicer restores it with an E-only move after the block (verified on real 1.8 output).
++}
++
++void GCodeAnalyzer::on_config(std::string_view key, std::string_view value)
++{
++    auto ensure = [&](std::size_t n) {
++        while (m_a.filaments.size() < n) {
++            FilamentInfo f; f.index = static_cast<int>(m_a.filaments.size());
++            m_a.filaments.push_back(f);
++        }
++    };
++    if (key == "filament_type") {
++        auto v = split_list(value); ensure(v.size());
++        for (std::size_t i = 0; i < v.size(); ++i) m_a.filaments[i].type = v[i];
++    } else if (key == "filament_colour") {
++        auto v = split_list(value); ensure(v.size());
++        for (std::size_t i = 0; i < v.size(); ++i) m_a.filaments[i].color = v[i];
++    } else if (key == "filament_density") {
++        auto v = split_list(value); ensure(v.size());
++        for (std::size_t i = 0; i < v.size(); ++i) {
++            double d = to_double(v[i], NAN); m_a.filaments[i].density_g_cm3 = d > 0 ? d : NAN;
++        }
++    } else if (key == "filament_diameter") {
++        auto v = split_list(value); ensure(v.size());
++        for (std::size_t i = 0; i < v.size(); ++i) {
++            double d = to_double(v[i], 1.75); m_a.filaments[i].diameter_mm = d > 0 ? d : 1.75;
++        }
++    } else if (key == "filament_cost") {
++        auto v = split_list(value); ensure(v.size());
++        for (std::size_t i = 0; i < v.size(); ++i) {
++            double c = to_double(v[i], NAN); m_a.filaments[i].cost_per_kg = c > 0 ? c : NAN;
++        }
++    } else if (key == "filament_prime_volume" || key == "filament_prime_volume_nc" || key == "prime_volume" ||
++               key == "prime_volume_mode" || key == "prime_tower_width" || key == "prime_tower_brim_width" ||
++               key == "wipe_tower_no_sparse_layers" || key == "nozzle_diameter" || key == "flush_multiplier" ||
++               key == "flush_multiplier_fast" || key == "sparse_infill_density" || key == "flush_into_infill" ||
++               key == "flush_into_objects" || key == "flush_into_support" || key == "print_sequence" ||
++               key == "support_fast_purge_mode" || key == "prime_tower_rib_wall") {
++        m_a.config[std::string(key)] = std::string(trim(value));
++    } else if (key == "printer_model") {
++        m_a.printer_model = std::string(trim(value));
++    } else if (key == "enable_prime_tower") {
++        m_a.prime_tower_enabled = trim(value) == "1" || trim(value) == "true";
++    }
++}
++
++void GCodeAnalyzer::on_comment(std::string_view c)
++{
++    // c is the text after ';' (not trimmed on the left: Bambu writes "; TAG")
++    std::string_view t = trim(c);
++
++    if (m_in_config) {
++        if (t == "CONFIG_BLOCK_END") { m_in_config = false; return; }
++        auto eq = t.find(" = ");
++        if (eq != std::string_view::npos) on_config(trim(t.substr(0, eq)), t.substr(eq + 3));
++        return;
++    }
++    if (t == "CONFIG_BLOCK_START") { m_in_config = true; return; }
++
++    // GCode.cpp: "; start printing object, unique label id: N" / "; stop printing object, unique label id: N"
++    if (starts_with(t, "start printing object, unique label id:")) { m_object = static_cast<int>(to_double(t.substr(39), -1)); return; }
++    if (starts_with(t, "stop printing object, unique label id:"))  { m_object = -1; return; }
++    if (starts_with(t, "FEATURE:"))          { m_role = std::string(trim(t.substr(8))); if (m_role == "Prime tower") m_a.prime_tower_found = true; return; }
++    if (t == "CHANGE_LAYER") {
++        ++m_a.layers;
++        if (m_in_start && !m_saw_start_end_tag) { m_in_start = false; m_start_by_heuristic = true; }
++        return;
++    }
++    if (starts_with(t, "Z_HEIGHT:"))         { m_z = to_double(trim(t.substr(9)), m_z); return; }
++    if (t == "FilamentChangeGCodeStart")     { m_saw_change_tag = true; if (m_in_change) end_change(); begin_change(); m_change_by_tag = true; return; }
++    if (t == "FilamentChangeGCodeEnd")       { end_change(); return; }
++    if (t == "FLUSH_START")                  { m_in_flush = true; return; }
++    if (t == "FLUSH_END")                    { m_in_flush = false; return; }
++    if (t == "VFLUSH_START")                 { m_in_vflush = true; return; }
++    if (t == "VFLUSH_END")                   { m_in_vflush = false; return; }
++    if (t == "MACHINE_START_GCODE_END")      { m_in_start = false; m_saw_start_end_tag = true; return; }
++    if (t == "MACHINE_END_GCODE_START")      { m_in_end = true; return; }
++    // WipeTower.cpp writes this tag around the tower part of a hotend change. Its exact position relative to
++    // the change block is not verified, so it marks the change in progress or the next one.
++    if (starts_with(t, "NOZZLE_CHANGE_START")) { if (m_in_change) m_cur_change.nozzle_change = true; else m_nozzle_change_pending = true; return; }
++
++    if (m_in_vflush && starts_with(t, "VG1")) {
++        // ";VG1 E41.5 F..." - virtual extrusion, mirrors the firmware purge.
++        double e = 0;
++        if (find_param(t.substr(3), 'E', e) && e > 0) {
++            if (m_in_change) m_vflush_e_mm += e;
++            m_any_virtual_flush = true;
++        }
++        return;
++    }
++
++    if (m_a.generator.empty() && (starts_with(t, "BambuStudio") || starts_with(t, "generated by"))) {
++        m_a.generator = std::string(t);
++        return;
++    }
++}
++
++void GCodeAnalyzer::on_command(std::string_view cmd)
++{
++    ++m_a.counters.lines;
++    std::string_view word = cmd.substr(0, cmd.find_first_of(" \t"));
++    std::string_view rest = word.size() < cmd.size() ? cmd.substr(word.size()) : std::string_view{};
++
++    if (word == "G1" || word == "G0" || word == "G2" || word == "G3") {
++        double e, tmp;
++        if (find_param(rest, 'E', e)) {
++            const bool xy = find_param(rest, 'X', tmp) || find_param(rest, 'Y', tmp);
++            if (m_relative_e) add_extrusion(e, xy);
++            else { add_extrusion(e - m_e_pos, xy); m_e_pos = e; }
++        }
++        return;
++    }
++    if (word == "G92") { double e; if (find_param(rest, 'E', e)) m_e_pos = e; return; }
++    if (word == "M83") { m_relative_e = true; return; }
++    if (word == "M82") { m_relative_e = false; return; }
++    if (word == "M400") { ++m_a.counters.m400; return; }
++    if (word == "M620") {
++        // "M620 S3A" -> filament 3 ; "M620 S255" -> unload ; "M620 M" -> enable remap (no matching M621)
++        double s;
++        if (!find_param(rest, 'S', s)) { ++m_a.counters.m620_other; return; }
++        ++m_a.counters.m620;
++        const int id = static_cast<int>(s);
++        // Fallback for files without FilamentChangeGCodeStart: the AMS bracket opens the change.
++        // The very first load (no tool yet) belongs to the start G-code and is not a colour change.
++        // Not in the start G-code (real X2D output re-loads the first filament there) and not a re-load of the
++        // filament already in use.
++        if (!m_in_change && !m_saw_change_tag && !m_in_start && m_tool >= 0 && id != m_tool && id >= 0 && id < 255) {
++            begin_change();
++            m_change_by_tag = false;
++            m_used_bracket_fallback = true;
++        }
++        if (m_in_change && id >= 0 && id < 255) m_pending_to = id;
++        return;
++    }
++    if (word == "M621") {
++        ++m_a.counters.m621;
++        if (m_in_change && !m_change_by_tag) end_change();
++        return;
++    }
++    if (starts_with(word, "M620.")) {
++        ++m_a.counters.m620_sub;
++        if (word == "M620.13") { double l; if (find_param(rest, 'L', l)) m_a.tower_interface_purge_raw += l; }
++        return;
++    }
++    if (word.size() >= 2 && word[0] == 'T' && std::isdigit(static_cast<unsigned char>(word[1]))) {
++        ++m_a.counters.tool_selects;
++        int id = static_cast<int>(to_double(word.substr(1), -1));
++        if (id >= 0 && id < 255) {
++            if (m_in_change) m_pending_to = id;
++            m_tool = id;
++        }
++        return;
++    }
++}
++
++void GCodeAnalyzer::feed_line(std::string_view line)
++{
++    std::string_view l = trim(line);
++    if (l.empty()) return;
++    if (l.front() == ';') { on_comment(l.substr(1)); return; }
++    auto sc = l.find(';');
++    std::string_view cmd = trim(sc == std::string_view::npos ? l : l.substr(0, sc));
++    if (!cmd.empty()) on_command(cmd);
++}
++
++void GCodeAnalyzer::feed(std::istream &in)
++{
++    std::string line;
++    while (std::getline(in, line)) feed_line(line);
++}
++
++void GCodeAnalyzer::feed_text(std::string_view text)
++{
++    std::size_t pos = 0;
++    while (pos < text.size()) {
++        std::size_t nl = text.find('\n', pos);
++        if (nl == std::string_view::npos) nl = text.size();
++        feed_line(text.substr(pos, nl - pos));
++        pos = nl + 1;
++    }
++}
++
++Analysis GCodeAnalyzer::finish()
++{
++    if (m_in_change) {
++        m_a.notes.push_back("G-code ends inside a filament-change block (missing FilamentChangeGCodeEnd).");
++        end_change();
++    }
++    if (!m_saw_start_end_tag && !m_start_by_heuristic) {
++        // Neither the tag nor any layer: we cannot separate start G-code from the print; keep it as model and say so.
++        for (auto &[idx, u] : m_a.usage) { u[Category::Model] += u[Category::StartEnd]; u[Category::StartEnd] = 0; }
++        m_a.notes.push_back("Tag MACHINE_START_GCODE_END not found: start/end G-code is counted as model.");
++    } else if (m_start_by_heuristic) {
++        m_a.notes.push_back("Older G-code without MACHINE_START_GCODE_END: start G-code assumed to end at the first layer.");
++    }
++    if (m_used_bracket_fallback)
++        m_a.notes.push_back("Older G-code without FilamentChangeGCodeStart: filament changes detected from M620/M621 AMS commands.");
++    if (m_any_real_flush && m_any_virtual_flush) m_a.flush_kind = FlushKind::Mixed;
++    else if (m_any_real_flush)                   m_a.flush_kind = FlushKind::GCode;
++    else if (m_any_virtual_flush)                m_a.flush_kind = FlushKind::Firmware;
++    if (m_a.flush_kind == FlushKind::Firmware || m_a.flush_kind == FlushKind::Mixed)
++        m_a.notes.push_back("Purge is executed by printer firmware (M620.10); purge volumes are the slicer's values, not a measurement.");
++    if (m_a.tower_interface_purge_raw > 0)
++        m_a.notes.push_back("M620.13 (prime tower interface purge) found; its unit is not documented, so it is reported separately and not included in totals.");
++    for (const auto &f : m_a.filaments)
++        if (std::isnan(f.density_g_cm3)) {
++            m_a.notes.push_back("Filament density missing for at least one filament: grams cannot be computed for it.");
++            break;
++        }
++    return std::move(m_a);
++}
++
++Analysis analyze_gcode_text(std::string_view text, const std::string &source)
++{
++    GCodeAnalyzer an;
++    an.feed_text(text);
++    Analysis a = an.finish();
++    a.source = source;
++    return a;
++}
++
++} // namespace iqt::ipe
+diff --git a/src/iqt_ipe/src/History.cpp b/src/iqt_ipe/src/History.cpp
+new file mode 100644
+index 0000000..1ea14c9
+--- /dev/null
++++ b/src/iqt_ipe/src/History.cpp
+@@ -0,0 +1,94 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include "iqt/ipe/History.hpp"
++#include "iqt/ipe/Util.hpp"
++
++#include <cstdio>
++#include <fstream>
++#include <regex>
++#include <sstream>
++
++namespace iqt::ipe {
++
++namespace {
++std::string clean(const std::string &s)   // keep the line format trivially safe
++{
++    std::string r;
++    for (char c : s) if (c != '"' && c != '\\' && static_cast<unsigned char>(c) >= 0x20) r += c;
++    return r;
++}
++std::string num(double v) { char b[48]; std::snprintf(b, sizeof b, "%.3f", v); return b; }
++} // namespace
++
++std::string history_line(const HistoryEntry &e)
++{
++    std::ostringstream o;
++    o << "{\"date\":\"" << clean(e.date) << "\",\"printer\":\"" << clean(e.printer_model) << "\",\"mode\":\""
++      << clean(e.mode) << "\",\"before\":" << num(e.waste_before_g) << ",\"after\":" << num(e.waste_after_g) << ",\"saved\":{";
++    bool first = true;
++    for (const auto &[m, g] : e.saved_g_by_material) {
++        o << (first ? "" : ",") << '"' << clean(m) << "\":" << num(g);
++        first = false;
++    }
++    o << "}}";
++    return o.str();
++}
++
++bool parse_history_line(const std::string &line, HistoryEntry &out)
++{
++    static const std::regex re(
++        R"re(^\{"date":"([^"]*)","printer":"([^"]*)","mode":"([^"]*)","before":(-?[0-9.]+),"after":(-?[0-9.]+),"saved":\{(.*)\}\}$)re");
++    std::smatch m;
++    if (!std::regex_match(line, m, re)) return false;
++    out = {};
++    out.date = m[1]; out.printer_model = m[2]; out.mode = m[3];
++    out.waste_before_g = to_double(m[4].str(), 0);
++    out.waste_after_g  = to_double(m[5].str(), 0);
++    static const std::regex kv(R"re("([^"]*)":(-?[0-9.]+))re");
++    const std::string saved = m[6];
++    for (auto it = std::sregex_iterator(saved.begin(), saved.end(), kv); it != std::sregex_iterator(); ++it)
++        out.saved_g_by_material[(*it)[1]] = to_double((*it)[2].str(), 0);
++    return true;
++}
++
++bool HistoryStore::record(const HistoryEntry &e) const
++{
++    if (!m_enabled) return false;
++    std::ofstream f(m_path, std::ios::app);
++    if (!f) return false;
++    f << history_line(e) << "\n";
++    return static_cast<bool>(f);
++}
++
++std::vector<HistoryEntry> HistoryStore::load() const
++{
++    std::vector<HistoryEntry> out;
++    std::ifstream f(m_path);
++    std::string line;
++    while (std::getline(f, line)) {
++        HistoryEntry e;
++        if (parse_history_line(std::string(trim(line)), e)) out.push_back(std::move(e));
++    }
++    return out;
++}
++
++HistoryTotals HistoryStore::totals() const
++{
++    HistoryTotals t;
++    for (const auto &e : load()) {
++        ++t.prints;
++        t.waste_before_g += e.waste_before_g;
++        t.waste_after_g  += e.waste_after_g;
++        const double saved = e.waste_before_g - e.waste_after_g;
++        t.saved_g += saved;
++        if (saved > 0) ++t.optimized_prints;
++        for (const auto &[m, g] : e.saved_g_by_material) t.saved_g_by_material[m] += g;
++    }
++    return t;
++}
++
++bool HistoryStore::clear() const
++{
++    return std::remove(m_path.c_str()) == 0;
++}
++
++} // namespace iqt::ipe
+diff --git a/src/iqt_ipe/src/HtmlReport.cpp b/src/iqt_ipe/src/HtmlReport.cpp
+new file mode 100644
+index 0000000..a2395bc
+--- /dev/null
++++ b/src/iqt_ipe/src/HtmlReport.cpp
+@@ -0,0 +1,206 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include "iqt/ipe/HtmlReport.hpp"
++#include "iqt/ipe/Report.hpp"
++
++#include <cmath>
++#include <cstdio>
++#include <sstream>
++
++namespace iqt::ipe {
++
++FullReport build_full_report(Analysis a, const SummaryOptions &sopt, const PlanOptions &popt, const SceneHints &hints)
++{
++    FullReport r;
++    r.summary = summarize(a, sopt);
++    r.checks = check_print(a);
++    r.tower = analyze_tower(a);
++    Scene scene = scene_from_analysis(a, hints);
++    r.tower_plan = plan_prime_tower(a, scene, popt);
++    r.infill_plan = plan_infill_purging(a, scene, popt);
++    r.object_plan = plan_object_purging(a, scene, popt);
++    r.infill_plan.limitations.push_back("per_object_settings_not_in_gcode");
++    r.object_plan.limitations.push_back("per_object_settings_not_in_gcode");
++    r.analysis = std::move(a);
++    return r;
++}
++
++namespace {
++
++std::string h(const std::string &s)   // HTML escape
++{
++    std::string o;
++    for (char c : s) {
++        switch (c) {
++        case '&': o += "&amp;"; break;
++        case '<': o += "&lt;"; break;
++        case '>': o += "&gt;"; break;
++        case '"': o += "&quot;"; break;
++        default: o += c;
++        }
++    }
++    return o;
++}
++
++std::string T(const std::string &key) { return h(translate(key, Lang::cs)); }
++
++std::string grams(const Amount &a)
++{
++    char b[64];
++    if (a.g) std::snprintf(b, sizeof b, "%.2f g", *a.g);
++    else std::snprintf(b, sizeof b, "%.0f mm³", a.mm3);
++    return b;
++}
++
++std::string grams_mm3(double mm3, double dens)
++{
++    char b[64];
++    if (dens > 0) std::snprintf(b, sizeof b, "%.2f g", mm3 * dens / 1000.0);
++    else std::snprintf(b, sizeof b, "%.0f mm³", mm3);
++    return b;
++}
++
++std::string pct(double v)
++{
++    char b[32]; std::snprintf(b, sizeof b, "%.1f %%", v * 100); return b;
++}
++
++double density(const Analysis &a)
++{
++    for (const auto &f : a.filaments) if (f.density_g_cm3 > 0) return f.density_g_cm3;
++    return 0;
++}
++
++void plan_card(std::ostringstream &o, const Plan &p, double dens, const char *icon, const char *desc)
++{
++    const bool ok = p.feasible;
++    o << "<section class='card mode " << (ok ? "ok" : "no") << "'><header><span class='icon'>" << icon << "</span><div><h3>"
++      << T(mode_key(p.mode)) << "</h3><p class='muted'>" << desc << "</p></div><span class='badge " << (ok ? "good" : "neutral")
++      << "'>" << (ok ? "Doporučeno" : "Nedoporučeno") << "</span></header>";
++    if (p.est_saved_mm3 && *p.est_saved_mm3 > 0)
++        o << "<div class='big'>−" << grams_mm3(*p.est_saved_mm3, dens) << " <small>odhad úspory</small></div>";
++    if (!p.changes.empty()) {
++        o << "<h4>Nastavení v Bambu Studiu</h4><ul class='changes'>";
++        for (const auto &c : p.changes)
++            o << "<li><code>" << h(c.scope == "global" ? "" : c.scope + " → ") << h(c.key) << " = " << h(c.new_value) << "</code> <span class='muted'>"
++              << T(c.reason_key) << "</span>" << (c.verified ? "" : " <span class='badge warn'>neověřeno na tiskárně</span>") << "</li>";
++        o << "</ul>";
++    }
++    for (const auto &b : p.blockers) o << "<p class='blocker'>" << T(b) << "</p>";
++    if (!p.objects.empty()) {
++        o << "<h4>Objekty</h4><table><tr><th>Objekt</th><th>Kapacita</th><th>Verdikt</th></tr>";
++        for (const auto &v : p.objects) {
++            o << "<tr><td>" << (v.name.rfind('#', 0) == 0 ? "" : h(v.name) + " ") << "<span class='muted'>#" << v.object_id << "</span></td><td>" << grams_mm3(v.capacity_mm3, dens)
++              << "</td><td>" << (v.suitable ? "<span class='badge good'>vhodný</span>" : "<span class='badge neutral'>nevhodný</span>");
++            for (const auto &r : v.reasons) o << "<div class='reason'>" << T(r) << "</div>";
++            o << "</td></tr>";
++        }
++        o << "</table>";
++    }
++    if (!p.limitations.empty()) {
++        o << "<details><summary>Omezení a vysvětlení (" << p.limitations.size() << ")</summary><ul>";
++        for (const auto &l : p.limitations) o << "<li>" << T(l) << "</li>";
++        o << "</ul></details>";
++    }
++    o << "</section>";
++}
++
++} // namespace
++
++std::string to_html(const FullReport &r)
++{
++    const Analysis &a = r.analysis;
++    const WasteSummary &s = r.summary;
++    const double dens = density(a);
++    std::ostringstream o;
++    o << R"(<!DOCTYPE html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
++<title>IQT Zero Waste – report</title><style>
++:root{--bg:#f6f7f5;--card:#fff;--ink:#1d2420;--muted:#6a736d;--line:#e3e6e2;--green:#1f8a4c;--green-bg:#e4f4ea;--amber:#9a6200;--amber-bg:#fdf1dc;--red:#b3261e;--red-bg:#fbe5e3;
++--model:#2f7d4f;--tower:#c08a1e;--chute:#c2452d;--other:#8a8f8c;--start:#b9bdb9}
++@media(prefers-color-scheme:dark){:root{--bg:#121513;--card:#1b1f1c;--ink:#e8ece9;--muted:#9aa39d;--line:#2b312d;--green-bg:#183a26;--amber-bg:#3a2d12;--red-bg:#3d1a17}}
++*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
++main{max-width:1060px;margin:0 auto;padding:28px 20px 60px}h1{font-size:26px;margin:0}h2{font-size:18px;margin:32px 0 12px}h3{margin:0;font-size:17px}h4{margin:16px 0 6px;font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
++.top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}.brand{color:var(--green);font-weight:700;letter-spacing:.06em;font-size:12px;text-transform:uppercase}
++.muted{color:var(--muted)}.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-top:20px}
++.tile,.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}.tile .v{font-size:26px;font-weight:700;margin-top:4px}.tile .l{color:var(--muted);font-size:13px}
++.bar{display:flex;height:22px;border-radius:8px;overflow:hidden;margin:10px 0}.bar span{display:block}.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
++.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:14px}.mode header{display:flex;gap:12px;align-items:flex-start}.mode header div{flex:1}.icon{font-size:24px}
++.mode.ok{border-color:var(--green)}.big{font-size:24px;font-weight:700;color:var(--green);margin:12px 0}.big small{font-size:13px;color:var(--muted);font-weight:400}
++.badge{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;white-space:nowrap}.good{background:var(--green-bg);color:var(--green)}.neutral{background:var(--line);color:var(--muted)}.warn{background:var(--amber-bg);color:var(--amber)}.bad{background:var(--red-bg);color:var(--red)}
++.blocker{background:var(--line);border-radius:8px;padding:8px 10px;margin:10px 0 0}ul{padding-left:20px;margin:6px 0}code{font-size:13px;background:var(--line);padding:1px 6px;border-radius:6px}
++table{width:100%;border-collapse:collapse;font-size:14px}td,th{border-top:1px solid var(--line);padding:6px 4px;text-align:left;vertical-align:top}th{color:var(--muted);font-weight:500}
++.reason{font-size:12px;color:var(--muted)}details{margin-top:12px}summary{cursor:pointer;color:var(--muted)}.check{padding:6px 0;border-top:1px solid var(--line)}footer{margin-top:40px;font-size:12px;color:var(--muted)}
++</style></head><body><main>)";
++
++    o << "<div class='top'><div><div class='brand'>IQT Zero Waste</div><h1>Analýza vícebarevného tisku</h1><div class='muted'>"
++      << h(a.printer_model.empty() ? "tiskárna neznámá" : a.printer_model) << " · " << h(a.generator) << " · " << a.layers
++      << " vrstev</div></div><div class='muted'>" << h(r.created) << "</div></div>";
++
++    // KPI tiles
++    o << "<div class='tiles'>";
++    o << "<div class='tile'><div class='l'>Celkem vytlačeno</div><div class='v'>" << grams(s.total) << "</div></div>";
++    o << "<div class='tile'><div class='l'>Využito v modelu</div><div class='v'>" << grams(s.useful) << "</div></div>";
++    o << "<div class='tile'><div class='l'>Odpad (žlab + věž + výměny)</div><div class='v'>" << grams(s.waste) << "</div>";
++    if (s.waste_share) o << "<div class='l'>" << pct(*s.waste_share) << " všeho materiálu</div>";
++    o << "</div><div class='tile'><div class='l'>Výměny filamentu</div><div class='v'>" << s.changes << "</div><div class='l'>průměrný proplach "
++      << grams_mm3(s.avg_flush_mm3, dens) << "</div></div>";
++    if (s.waste.cost) {
++        char b[48]; std::snprintf(b, sizeof b, "%.2f", *s.waste.cost);
++        o << "<div class='tile'><div class='l'>Cena odpadu</div><div class='v'>" << b << "</div><div class='l'>v měně z nastavení filamentu</div></div>";
++    }
++    o << "</div>";
++
++    // breakdown bar
++    struct Part { Category c; const char *color; };
++    const Part parts[] = {{Category::Model, "var(--model)"}, {Category::Support, "#5b7fb8"}, {Category::PrimeTower, "var(--tower)"},
++                          {Category::ChuteFlush, "var(--chute)"}, {Category::ChangeOther, "var(--other)"}, {Category::StartEnd, "var(--start)"}};
++    o << "<h2>Kam jde materiál</h2><div class='card'><div class='bar'>";
++    for (const auto &p : parts) {
++        const double v = s.by_category[static_cast<std::size_t>(p.c)].mm3;
++        if (v > 0 && s.total.mm3 > 0) o << "<span title='" << T(category_key(p.c)) << "' style='width:" << v / s.total.mm3 * 100 << "%;background:" << p.color << "'></span>";
++    }
++    o << "</div><div class='legend'>";
++    for (const auto &p : parts) {
++        const auto &am = s.by_category[static_cast<std::size_t>(p.c)];
++        if (am.mm3 > 0) o << "<span><i style='background:" << p.color << "'></i>" << T(category_key(p.c)) << ": <b>" << grams(am) << "</b></span>";
++    }
++    o << "</div>";
++    if (a.slicer_total_g && s.slicer_comparable.g) {
++        char b[160]; std::snprintf(b, sizeof b, "Kontrola proti Bambu Studiu: %.2f g vs IPE %.2f g", *a.slicer_total_g, *s.slicer_comparable.g);
++        o << "<p class='muted'>" << b << "</p>";
++    }
++    if (a.flush_kind == FlushKind::Firmware || a.flush_kind == FlushKind::Mixed)
++        o << "<p class='muted'>Proplach provádí firmware tiskárny; objemy jsou hodnoty ze sliceru, ne měření.</p>";
++    o << "</div>";
++
++    // modes
++    o << "<h2>Režimy úspory <span class='muted' style='font-weight:400;font-size:14px'>– vždy se používá jen jeden</span></h2><div class='modes'>";
++    plan_card(o, r.tower_plan, dens, "🗼", "Zmenšení čisticí věže");
++    plan_card(o, r.infill_plan, dens, "🧱", "Proplach do vnitřní výplně");
++    plan_card(o, r.object_plan, dens, "🎲", "Proplach do vybraného objektu");
++    o << "</div>";
++
++    // tower detail
++    if (r.tower.present) {
++        o << "<h2>Čisticí věž</h2><div class='card'><table>";
++        o << "<tr><td>Věž celkem</td><td>" << grams_mm3(r.tower.total_mm3, dens) << "</td></tr>";
++        o << "<tr><td>Vrstvy s výměnou (" << r.tower.change_layers << ")</td><td>" << grams_mm3(r.tower.change_layers_mm3, dens) << "</td></tr>";
++        o << "<tr><td>Vrstvy bez výměny (" << r.tower.sparse_layers << ")</td><td>" << grams_mm3(r.tower.sparse_layers_mm3, dens) << "</td></tr>";
++        if (r.tower.configured_prime_mm3) o << "<tr><td>Priming podle nastavení</td><td>" << grams_mm3(*r.tower.configured_prime_mm3, dens) << "</td></tr>";
++        o << "</table></div>";
++    }
++
++    // checks
++    o << "<h2>Bezpečnostní kontrola</h2><div class='card'>";
++    o << "<p>" << (r.checks.ok ? "<span class='badge good'>v pořádku</span>" : "<span class='badge bad'>chyba</span>") << "</p>";
++    for (const auto &f : r.checks.findings)
++        o << "<div class='check'><span class='badge " << (f.severity == Severity::Error ? "bad" : f.severity == Severity::Warning ? "warn" : "neutral")
++          << "'>" << severity_key(f.severity) << "</span> " << h(f.message) << "</div>";
++    for (const auto &n : a.notes) o << "<div class='check'><span class='badge neutral'>info</span> " << h(n) << "</div>";
++    o << "</div>";
++
++    o << "<footer>IQT Zero Waste " << h(r.version) << " · IQT Processing Engine · jen čte G-code, nic nemění · AGPL-3.0 · "
++      << "není produktem Bambu Lab<br>Zdroj: " << h(a.source) << "</footer></main></body></html>\n";
++    return o.str();
++}
++
++} // namespace iqt::ipe
+diff --git a/src/iqt_ipe/src/Materials.cpp b/src/iqt_ipe/src/Materials.cpp
+new file mode 100644
+index 0000000..f035b0d
+--- /dev/null
++++ b/src/iqt_ipe/src/Materials.cpp
+@@ -0,0 +1,76 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include "iqt/ipe/Materials.hpp"
++#include "iqt/ipe/Util.hpp"
++
++#include <algorithm>
++#include <set>
++
++namespace iqt::ipe {
++
++const char *compat_key(Compat c)
++{
++    switch (c) {
++    case Compat::Compatible:   return "compatible";
++    case Compat::Incompatible: return "incompatible";
++    case Compat::Unverified:   return "unverified";
++    }
++    return "unverified";
++}
++
++static std::string upper(std::string_view s)
++{
++    std::string r(trim(s));
++    std::transform(r.begin(), r.end(), r.begin(), [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
++    return r;
++}
++
++bool is_soluble_or_support(std::string_view filament_type)
++{
++    const std::string t = upper(filament_type);
++    if (t == "PVA" || t == "BVOH" || t == "HIPS") return true;
++    if (t.size() > 2 && t.compare(t.size() - 2, 2, "-S") == 0) return true;   // Bambu "PLA-S", "PA-S", "ABS-S"
++    if (t.find("SUPPORT") != std::string::npos) return true;
++    return false;
++}
++
++std::string material_family(std::string_view filament_type)
++{
++    std::string t = upper(filament_type);
++    if (is_soluble_or_support(t)) return t;
++    // cut at first separator: "PLA-CF", "PETG HF", "PLA+"
++    std::size_t cut = t.find_first_of("- +");
++    if (cut != std::string::npos) t = t.substr(0, cut);
++    if (t == "PCTG") return "PETG";   // co-polyester, treated as PETG family
++    return t;
++}
++
++CompatResult purge_compatibility(std::string_view purged, std::string_view host)
++{
++    if (trim(purged).empty() || trim(host).empty())
++        return {Compat::Unverified, "material_unknown", "Material type is unknown."};
++
++    if (is_soluble_or_support(purged) || is_soluble_or_support(host))
++        return {Compat::Incompatible, "support_or_soluble",
++                "Support / soluble materials must not be purged into parts (they weaken or dissolve)."};
++
++    const std::string a = material_family(purged), b = material_family(host);
++    if (a == "TPU" || b == "TPU") {
++        if (a == b) return {Compat::Compatible, "same_family", "Same material family."};
++        return {Compat::Incompatible, "flexible_rigid_mix", "Flexible and rigid materials do not bond reliably."};
++    }
++    if (a == b) {
++        static const std::set<std::string> known{"PLA", "PETG", "ABS", "ASA", "PA", "PC"};
++        if (known.count(a)) return {Compat::Compatible, "same_family", "Same material family."};
++        return {Compat::Unverified, "family_not_in_table", "Material family not in the verified table."};
++    }
++    auto pair_is = [&](const char *x, const char *y) { return (a == x && b == y) || (a == y && b == x); };
++    if (pair_is("PLA", "PETG"))
++        return {Compat::Incompatible, "different_family_poor_bond",
++                "PLA and PETG bond poorly to each other (Bambu uses this pair as a support interface)."};
++    if (pair_is("PLA", "ABS") || pair_is("PLA", "ASA") || pair_is("PETG", "ABS") || pair_is("PETG", "ASA"))
++        return {Compat::Incompatible, "different_family_temperature",
++                "Different material families with different print temperatures."};
++    return {Compat::Unverified, "pair_not_verified", "This material pair has not been verified."};
++}
++
++} // namespace iqt::ipe
+diff --git a/src/iqt_ipe/src/Plan.cpp b/src/iqt_ipe/src/Plan.cpp
+new file mode 100644
+index 0000000..7dbd2a1
+--- /dev/null
++++ b/src/iqt_ipe/src/Plan.cpp
+@@ -0,0 +1,326 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include "iqt/ipe/Plan.hpp"
++#include "iqt/ipe/Materials.hpp"
++#include "iqt/ipe/Tower.hpp"
++#include "iqt/ipe/Util.hpp"
++
++#include <cmath>
++#include <cstdio>
++#include <cstdlib>
++
++#include <algorithm>
++#include <map>
++#include <set>
++
++namespace iqt::ipe {
++
++const char *mode_key(Mode m)
++{
++    switch (m) {
++    case Mode::ObjectPurging: return "object_purging";
++    case Mode::InfillPurging: return "infill_purging";
++    case Mode::PrimeTower:    return "prime_tower";
++    }
++    return "prime_tower";
++}
++
++namespace {
++
++double usable(const LayerCapacity &l, bool include_walls)
++{
++    return l.sparse_infill_mm3 + (include_walls ? l.other_mm3 : 0.0);
++}
++
++const LayerCapacity *layer_of(const SceneObject &o, int layer)
++{
++    for (const auto &l : o.layers)
++        if (l.layer == layer) return &l;
++    return nullptr;
++}
++
++void add_reason(ObjectVerdict &v, const std::string &key)
++{
++    if (std::find(v.reasons.begin(), v.reasons.end(), key) == v.reasons.end()) v.reasons.push_back(key);
++}
++
++// Bambu: any non-zero remaining purge is raised to the minimum.
++double gcode_purge(double remaining, double min_purge)
++{
++    return remaining > 1e-6 ? std::max(remaining, min_purge) : 0.0;
++}
++
++ObjectVerdict judge(const Analysis &a, const SceneObject &o, bool include_walls, const PlanOptions &opt)
++{
++    ObjectVerdict v;
++    v.object_id = o.id;
++    v.name = o.name;
++
++    if (o.functional) add_reason(v, "functional_part");
++    if (include_walls) {
++        if (!o.allow_surface_purge) add_reason(v, "surface_purge_not_allowed");
++    } else {
++        if (o.transparent_walls) add_reason(v, "transparent_walls");
++        if (o.sparse_infill_density <= 0) add_reason(v, "no_sparse_infill");
++    }
++
++    const FilamentInfo *host = a.filament(o.wall_filament);
++    const std::string host_type = host ? host->type : std::string();
++    double flush_sum = 0, absorbable = 0;
++    bool overlap = false, changes_in_height = false;
++    for (const auto &c : a.changes) {
++        const LayerCapacity *l = layer_of(o, c.layer);
++        if (l) changes_in_height = true;
++        if (!l || c.flush_mm3 <= 0) continue;
++        overlap = true;
++        for (int fil : {c.from, c.to}) {
++            const FilamentInfo *f = a.filament(fil);
++            CompatResult r = purge_compatibility(f ? f->type : std::string(), host_type);
++            if (r.compat == Compat::Incompatible) add_reason(v, "material_incompatible");
++            else if (r.compat == Compat::Unverified) add_reason(v, "material_unverified");
++        }
++        flush_sum  += c.flush_mm3;
++        absorbable += std::min(c.flush_mm3, usable(*l, include_walls));
++        v.capacity_mm3 += usable(*l, include_walls);
++    }
++    if (!overlap) add_reason(v, changes_in_height ? "no_purge_in_object_height" : "no_changes_in_object_height");
++    else if (flush_sum > 0 && absorbable / flush_sum < opt.min_useful_share) add_reason(v, "low_capacity");
++
++    v.suitable = v.reasons.empty();
++    return v;
++}
++
++Plan plan_flush_into(Mode mode, const Analysis &a, const Scene &s, const PlanOptions &opt)
++{
++    const bool walls = mode == Mode::ObjectPurging;
++    Plan p;
++    p.mode = mode;
++    p.limitations.push_back("estimate_only_reslice_required");
++    if (walls) p.limitations.push_back("mixed_colour_on_object_surface");
++    else       p.limitations.push_back("bambu_infill_order_constraint");
++    // Flush-into works only with the tower (Print.cpp). Turning the tower on adds its own material,
++    // which this estimate does not include (on a real X1C file the tower added ~6.9 g).
++    if (!s.prime_tower_enabled) p.limitations.push_back("tower_required_adds_waste");
++
++    if (a.changes.empty()) p.blockers.push_back("single_colour_no_changes");
++    else if (a.total_mm3(Category::ChuteFlush) <= 0) p.blockers.push_back("no_purge_on_this_print");
++    if (s.sequential_print) p.blockers.push_back("sequential_print_no_prime_tower");
++    if (s.objects.empty()) p.blockers.push_back("no_objects");
++
++    std::set<int> chosen;
++    for (const auto &o : s.objects) {
++        ObjectVerdict v = judge(a, o, walls, opt);
++        const bool picked = opt.selected_objects.empty() ||
++                            std::find(opt.selected_objects.begin(), opt.selected_objects.end(), o.id) != opt.selected_objects.end();
++        if (v.suitable && picked) chosen.insert(o.id);
++        if (!v.suitable && picked && !opt.selected_objects.empty()) p.limitations.push_back("selected_object_unsuitable");
++
++        // Safety: switch off an existing flush-into setting that IQT considers unsafe.
++        const bool unsafe = std::find(v.reasons.begin(), v.reasons.end(), "material_incompatible") != v.reasons.end() ||
++                            std::find(v.reasons.begin(), v.reasons.end(), "material_unverified") != v.reasons.end() ||
++                            std::find(v.reasons.begin(), v.reasons.end(), "functional_part") != v.reasons.end();
++        if (unsafe && o.flush_into_infill_now)
++            p.changes.push_back({"object:" + std::to_string(o.id), "flush_into_infill", "0", "disable_unsafe_existing", true});
++        if (unsafe && o.flush_into_objects_now)
++            p.changes.push_back({"object:" + std::to_string(o.id), "flush_into_objects", "0", "disable_unsafe_existing", true});
++        p.objects.push_back(std::move(v));
++    }
++    if (chosen.empty() && p.blockers.empty()) p.blockers.push_back("no_suitable_object");
++    p.feasible = p.blockers.empty();
++    {
++        double before = 0;
++        for (const auto &c : a.changes) before += c.flush_mm3;
++        p.est_purge_before_mm3 = before;   // shown even when nothing can be done
++    }
++    if (!p.feasible) return p;
++
++    if (!s.prime_tower_enabled)
++        p.changes.push_back({"global", "enable_prime_tower", "1", "required_for_flush_into", true});
++    for (int id : chosen) {
++        const std::string scope = "object:" + std::to_string(id);
++        p.changes.push_back({scope, walls ? "flush_into_objects" : "flush_into_infill", "1",
++                             walls ? "object_purging_selected" : "infill_purging_selected", true});
++        if (!walls) p.changes.push_back({scope, "flush_into_objects", "0", "infill_only", true});
++    }
++
++    // Estimate: per layer the chosen objects share their capacity between the changes of that layer, in order.
++    std::map<int, double> remaining;
++    for (const auto &o : s.objects) {
++        if (!chosen.count(o.id)) continue;
++        for (const auto &l : o.layers) remaining[l.layer] += usable(l, walls);
++    }
++    double before = 0, after = 0;
++    for (const auto &c : a.changes) {
++        before += c.flush_mm3;
++        double &cap = remaining[c.layer];
++        const double wiped = std::min(c.flush_mm3, cap);
++        cap -= wiped;
++        after += gcode_purge(c.flush_mm3 - wiped, s.min_purge_mm3);
++    }
++    p.est_purge_before_mm3 = before;
++    p.est_purge_after_mm3  = after;
++    p.est_saved_mm3        = before - after;
++    return p;
++}
++
++} // namespace
++
++Plan plan_object_purging(const Analysis &a, const Scene &s, const PlanOptions &o) { return plan_flush_into(Mode::ObjectPurging, a, s, o); }
++Plan plan_infill_purging(const Analysis &a, const Scene &s, const PlanOptions &o) { return plan_flush_into(Mode::InfillPurging, a, s, o); }
++
++Plan plan_prime_saving(const Analysis &a, const Scene &s, const PlanOptions &)
++{
++    Plan p;
++    p.mode = Mode::PrimeTower;
++    const TowerReport t = analyze_tower(a);
++    // Moving purge from the chute into the tower does not reduce waste: say it, always.
++    // Confirmed on real X1C files: with the tower the chute purge stayed identical and waste grew.
++    p.limitations.push_back("tower_vs_chute_is_not_a_saving");
++    if (a.flush_kind == FlushKind::Firmware || a.flush_kind == FlushKind::Mixed)
++        p.limitations.push_back("firmware_purge_not_changed");
++    // NOT recommended on purpose: "wipe_tower_no_sparse_layers" is marked experimental (comDevelop) in
++    // PrintConfig.cpp and its tooltip makes the user responsible for nozzle collisions with the print.
++    p.limitations.push_back("no_sparse_layers_rejected_collision_risk");
++    for (const auto &n : t.notes) p.limitations.push_back(n);
++
++    if (a.changes.empty()) p.blockers.push_back("single_colour_no_changes");
++    if (s.sequential_print) p.blockers.push_back("sequential_print_no_prime_tower");
++    if (!t.present && !s.prime_tower_enabled) p.blockers.push_back("no_prime_tower");
++
++    // What the mode can change (verified in the source; quality effects are not verified -> verified=false).
++    bool has_change = false;
++    if (t.multi_nozzle && t.prime_volume_mode != "Saving") {
++        p.changes.push_back({"global", "prime_volume_mode", "Saving", "smaller_prime_volume", false});
++        p.limitations.push_back("bambu_warns_small_surface_defects");
++        if (t.est_saving_prime_mm3) {
++            double est = *t.est_saving_prime_mm3;
++            // Sanity check against the measurement: the saving cannot exceed the tower material printed on
++            // change layers. If it would, settings and G-code disagree and the measured value wins.
++            if (t.present && est > t.change_layers_mm3) {
++                est = t.change_layers_mm3;
++                p.limitations.push_back("estimate_capped_by_measured_tower");
++            }
++            p.est_saved_mm3 = est;
++            p.limitations.push_back("saving_is_lower_bound_tower_depth_not_estimated");
++        } else {
++            p.limitations.push_back("estimate_unavailable_measure_by_reslice");
++        }
++        has_change = true;
++    } else if (t.prime_volume_mode == "Fast") {
++        // Fast mode multiplies the purge by flush_multiplier_fast (default 1.2, PrintConfig.cpp): more waste.
++        p.changes.push_back({"global", "prime_volume_mode", "Default", "fast_mode_uses_more_purge", true});
++        auto num = [&](const char *k, double fb) {
++            auto it = a.config.find(k);
++            if (it == a.config.end()) return fb;
++            auto v = split_list(it->second);
++            return v.empty() ? fb : to_double(v.front(), fb);
++        };
++        const double m = num("flush_multiplier", 1.0), mf = num("flush_multiplier_fast", 1.2);
++        if (mf > m && mf > 0) {
++            p.est_saved_mm3 = a.total_mm3(Category::ChuteFlush) * (1.0 - m / mf);
++            p.limitations.push_back("estimate_ignores_100mm3_minimum");
++        }
++        has_change = true;
++    }
++    if (!has_change && p.blockers.empty()) p.blockers.push_back("no_safe_tower_setting_left");
++
++    p.est_purge_before_mm3 = a.total_mm3(Category::ChuteFlush);
++    // Saving changes the tower prime, not the purge; leaving Fast mode lowers the purge.
++    const bool purge_changes = t.prime_volume_mode == "Fast" && p.est_saved_mm3;
++    p.est_purge_after_mm3 = *p.est_purge_before_mm3 - (purge_changes ? *p.est_saved_mm3 : 0.0);
++    p.feasible = p.blockers.empty();
++    return p;
++}
++
++Plan plan_prime_tower(const Analysis &a, const Scene &s, const PlanOptions &opt)
++{
++    Plan p;
++    p.mode = Mode::PrimeTower;
++    if (a.changes.empty()) p.blockers.push_back("single_colour_no_changes");
++    if (s.sequential_print) p.blockers.push_back("sequential_print_no_prime_tower");
++
++    // Current prime volumes (per filament) from the config block; Bambu Studio 1.x has one "prime_volume".
++    auto list = [&](const char *k) {
++        std::vector<double> v;
++        if (auto it = a.config.find(k); it != a.config.end())
++            for (const auto &x : split_list(it->second)) v.push_back(to_double(x, NAN));
++        return v;
++    };
++    std::vector<double> ec = list("filament_prime_volume");
++    if (ec.empty()) ec = list("prime_volume");
++    const std::vector<double> nc = list("filament_prime_volume_nc");
++    const bool saving = a.config.count("prime_volume_mode") && a.config.at("prime_volume_mode") == "Saving";
++    auto at = [](const std::vector<double> &v, int i, double fb) {
++        if (v.empty()) return fb;
++        double x = (i >= 0 && static_cast<std::size_t>(i) < v.size()) ? v[static_cast<std::size_t>(i)] : v.front();
++        return x == x ? x : fb;
++    };
++    if (ec.empty()) p.limitations.push_back("prime_volume_unknown_default_45");
++
++    // Cleaning per change today = chute purge + tower prime. The tower prime is per NEW filament
++    // (WipeTower::plan_toolchange), so the new value is the maximum over all changes into that filament.
++    std::map<int, double> need;
++    double before = 0;
++    int counted = 0;
++    for (const auto &c : a.changes) {
++        if (c.to < 0) continue;
++        const double prime = saving ? kBambuSavingPrimeMm3
++                                    : (c.nozzle_change ? at(nc, c.to, at(ec, c.to, 45.0)) : at(ec, c.to, 45.0));
++        if (c.flush_mm3 <= 0 && c.nozzle_change) { before += prime; continue; }   // hotend switch: nothing to purge
++        const double clean = c.flush_mm3 + prime;
++        before += clean;
++        ++counted;
++        need[c.to] = std::max(need[c.to], clean * opt.tower_purge_factor);
++    }
++    if (counted == 0 && p.blockers.empty()) {
++        // Nothing goes to the chute (e.g. X2D with each colour on its own nozzle): the whole waste is the
++        // tower itself, so the useful thing is a smaller tower -> Bambu's Prime Saving where available.
++        Plan alt = plan_prime_saving(a, s, opt);
++        alt.mode = Mode::PrimeTower;
++        alt.limitations.erase(std::remove(alt.limitations.begin(), alt.limitations.end(), "tower_vs_chute_is_not_a_saving"),
++                              alt.limitations.end());
++        alt.limitations.insert(alt.limitations.begin(), "no_chute_purge_tower_is_the_waste");
++        return alt;
++    }
++    p.feasible = p.blockers.empty();
++    if (!p.feasible) return p;
++
++    double after = 0;
++    for (const auto &c : a.changes) {
++        if (c.to < 0) continue;
++        if (c.flush_mm3 <= 0 && c.nozzle_change) { after += at(nc, c.to, at(ec, c.to, 45.0)); continue; }
++        after += need[c.to];
++    }
++    p.est_purge_before_mm3 = a.total_mm3(Category::ChuteFlush);
++    p.est_purge_after_mm3 = 0.0;
++    p.est_saved_mm3 = before - after;   // negative = more material than today (per-filament maximum)
++
++    p.changes.push_back({"global", "flush_multiplier", "0", "no_chute_purge", false});
++    if (saving) p.changes.push_back({"global", "prime_volume_mode", "Default", "prime_from_filament_settings", true});
++    if (!s.prime_tower_enabled) p.changes.push_back({"global", "enable_prime_tower", "1", "tower_needed_for_purge", true});
++    for (const auto &[fil, v] : need) {
++        char b[32];
++        std::snprintf(b, sizeof b, "%.0f", std::ceil(std::max(v, kBambuSavingPrimeMm3)));
++        p.changes.push_back({"filament:" + std::to_string(fil + 1), "filament_prime_volume", b, "tower_cleaning_volume", false});
++    }
++
++    p.limitations.push_back("tower_purge_same_grams_as_today");
++    p.limitations.push_back("calibrate_down_with_test_tower");
++    p.limitations.push_back("prime_per_filament_not_per_pair");
++    p.limitations.push_back("tower_footprint_grows");
++    if (a.flush_kind == FlushKind::Firmware || a.flush_kind == FlushKind::Mixed)
++        p.limitations.push_back("firmware_zero_purge_unverified");
++    if (p.est_saved_mm3 && *p.est_saved_mm3 < 0) p.limitations.push_back("tower_purge_costs_more_than_today");
++    return p;
++}
++
++Plan make_plan(Mode m, const Analysis &a, const Scene &s, const PlanOptions &o)
++{
++    switch (m) {
++    case Mode::ObjectPurging: return plan_object_purging(a, s, o);
++    case Mode::InfillPurging: return plan_infill_purging(a, s, o);
++    case Mode::PrimeTower:    return plan_prime_tower(a, s, o);
++    }
++    return plan_prime_tower(a, s, o);
++}
++
++} // namespace iqt::ipe
+diff --git a/src/iqt_ipe/src/PostProcess.cpp b/src/iqt_ipe/src/PostProcess.cpp
+new file mode 100644
+index 0000000..d5f7e87
+--- /dev/null
++++ b/src/iqt_ipe/src/PostProcess.cpp
+@@ -0,0 +1,165 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include "iqt/ipe/PostProcess.hpp"
++#include "iqt/ipe/Archive.hpp"
++#include "iqt/ipe/History.hpp"
++#include "iqt/ipe/HtmlReport.hpp"
++#include "iqt/ipe/Util.hpp"
++
++#include <algorithm>
++#include <ctime>
++#include <cstdlib>
++#include <filesystem>
++#include <fstream>
++#include <vector>
++
++#ifdef _WIN32
++#ifndef NOMINMAX
++#define NOMINMAX
++#endif
++#include <windows.h>
++#include <shellapi.h>
++#endif
++
++namespace fs = std::filesystem;
++
++namespace iqt::ipe {
++
++#ifndef IQT_VERSION
++#define IQT_VERSION "0.6.0"
++#endif
++
++std::string default_report_dir()
++{
++#ifdef _WIN32
++    if (const wchar_t *base = _wgetenv(L"LOCALAPPDATA"))
++        return (fs::path(base) / L"IQTZeroWaste" / L"reports").u8string();
++#else
++    if (const char *home = std::getenv("HOME"))
++        return (fs::path(home) / ".local" / "share" / "IQTZeroWaste" / "reports").u8string();
++#endif
++    return (fs::temp_directory_path() / "IQTZeroWaste" / "reports").u8string();
++}
++
++void load_ini(const std::string &ini_path, PostProcessOptions &opt)
++{
++    std::ifstream f(fs::u8path(ini_path));
++    std::string line;
++    while (std::getline(f, line)) {
++        std::string_view l = trim(line);
++        if (l.empty() || l.front() == '#' || l.front() == ';' || l.front() == '[') continue;
++        const auto eq = l.find('=');
++        if (eq == std::string_view::npos) continue;
++        const std::string key(trim(l.substr(0, eq)));
++        const std::string val(trim(l.substr(eq + 1)));
++        const bool on = val == "1" || val == "true" || val == "ano" || val == "yes";
++        if (key == "open_report") opt.open_report = on;
++        else if (key == "history") opt.history = on;
++        else if (key == "price_per_kg") opt.summary.fallback_cost_per_kg = to_double(val, NAN);
++        else if (key == "keep_reports") opt.keep_reports = static_cast<std::size_t>(std::max(1.0, to_double(val, 20)));
++        else if (key == "min_share") opt.plan.min_useful_share = to_double(val, 0.10);
++        else if (key == "tower_factor") opt.plan.tower_purge_factor = std::clamp(to_double(val, 1.0), 0.2, 1.5);
++        else if (key == "report_dir" && !val.empty()) opt.report_dir = val;
++    }
++}
++
++namespace {
++
++std::string now(const char *fmt)
++{
++    std::time_t t = std::time(nullptr);
++    std::tm tm{};
++#ifdef _WIN32
++    localtime_s(&tm, &t);
++#else
++    localtime_r(&t, &tm);
++#endif
++    char b[64];
++    std::strftime(b, sizeof b, fmt, &tm);
++    return b;
++}
++
++void open_in_browser(const fs::path &p)
++{
++#ifdef _WIN32
++    ShellExecuteW(nullptr, L"open", p.wstring().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
++#elif defined(__APPLE__)
++    std::string cmd = "open '" + p.string() + "' >/dev/null 2>&1 &";
++    if (std::system(cmd.c_str()) != 0) { /* report stays on disk */ }
++#else
++    std::string cmd = "xdg-open '" + p.string() + "' >/dev/null 2>&1 &";
++    if (std::system(cmd.c_str()) != 0) { /* no browser available: the report stays on disk */ }
++#endif
++}
++
++void prune(const fs::path &dir, std::size_t keep)
++{
++    std::vector<fs::path> files;
++    std::error_code ec;
++    for (const auto &e : fs::directory_iterator(dir, ec))
++        if (e.is_regular_file() && starts_with(e.path().filename().string(), "IQT_") && e.path().extension() == ".html")
++            files.push_back(e.path());
++    std::sort(files.begin(), files.end());   // names carry the timestamp
++    while (files.size() > keep) { fs::remove(files.front(), ec); files.erase(files.begin()); }
++}
++
++void log_line(const fs::path &dir, const std::string &msg)
++{
++    std::ofstream f(dir / "iqt_log.txt", std::ios::app);
++    f << now("%Y-%m-%d %H:%M:%S") << "  " << msg << "\n";
++}
++
++} // namespace
++
++PostProcessResult run_postprocess(const std::string &gcode_path, const PostProcessOptions &opt)
++{
++    PostProcessResult res;
++    fs::path dir;
++    try {
++        dir = fs::u8path(opt.report_dir.empty() ? default_report_dir() : opt.report_dir);
++        fs::create_directories(dir);
++
++        std::vector<Analysis> plates = analyze_file(gcode_path);   // read-only
++        if (plates.empty()) throw std::runtime_error("no G-code found");
++
++        FullReport r = build_full_report(std::move(plates.front()), opt.summary, opt.plan);
++        r.created = now("%Y-%m-%d %H:%M");
++        r.version = IQT_VERSION;
++        const std::string html = to_html(r);
++
++        const fs::path report = dir / ("IQT_" + now("%Y%m%d_%H%M%S") + ".html");
++        {
++            std::ofstream f(report, std::ios::binary);
++            f << html;
++            if (!f) throw std::runtime_error("cannot write report");
++        }
++        {
++            std::ofstream f(dir / "posledni.html", std::ios::binary);
++            f << html;
++        }
++        prune(dir, opt.keep_reports);
++
++        if (opt.history) {
++            const fs::path hp = opt.history_path.empty() ? dir.parent_path() / "history.jsonl" : fs::u8path(opt.history_path);
++            HistoryEntry e;
++            e.date = now("%Y-%m-%d");
++            e.printer_model = r.analysis.printer_model;
++            e.mode = "none";
++            e.waste_before_g = r.summary.waste.g.value_or(0);
++            e.waste_after_g = e.waste_before_g;   // measured waste of this slicing; savings come from compare
++            HistoryStore(hp.u8string(), true).record(e);
++        }
++
++        res.ok = true;
++        res.report_path = report.u8string();
++        log_line(dir, "OK " + res.report_path);
++        if (opt.open_report) open_in_browser(report);
++    } catch (const std::exception &e) {
++        res.error = e.what();
++        try { if (!dir.empty()) log_line(dir, "ERROR " + res.error + " (" + gcode_path + ")"); } catch (...) {}
++    } catch (...) {
++        res.error = "unknown error";
++    }
++    return res;
++}
++
++} // namespace iqt::ipe
+diff --git a/src/iqt_ipe/src/Report.cpp b/src/iqt_ipe/src/Report.cpp
+new file mode 100644
+index 0000000..577a631
+--- /dev/null
++++ b/src/iqt_ipe/src/Report.cpp
+@@ -0,0 +1,380 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include "iqt/ipe/Report.hpp"
++
++#include <cmath>
++#include <cstdio>
++#include <map>
++#include <sstream>
++
++namespace iqt::ipe {
++
++namespace {
++
++std::string esc(const std::string &s)
++{
++    std::string r;
++    for (char c : s) {
++        switch (c) {
++        case '"':  r += "\\\""; break;
++        case '\\': r += "\\\\"; break;
++        case '\n': r += "\\n"; break;
++        case '\r': r += "\\r"; break;
++        case '\t': r += "\\t"; break;
++        default:
++            if (static_cast<unsigned char>(c) < 0x20) { char b[8]; std::snprintf(b, sizeof b, "\\u%04x", c); r += b; }
++            else r += c;
++        }
++    }
++    return r;
++}
++
++std::string num(double v)
++{
++    if (std::isnan(v) || std::isinf(v)) return "null";
++    char b[64]; std::snprintf(b, sizeof b, "%.3f", v); return b;
++}
++std::string opt(const std::optional<double> &v) { return v ? num(*v) : "null"; }
++
++std::string amount_json(const Amount &a)
++{
++    return "{\"mm3\":" + num(a.mm3) + ",\"g\":" + opt(a.g) + ",\"cost\":" + opt(a.cost) + "}";
++}
++
++std::string summary_json(const WasteSummary &s)
++{
++    std::ostringstream o;
++    o << "{\"by_category\":{";
++    for (std::size_t c = 0; c < kCategoryCount; ++c)
++        o << (c ? "," : "") << '"' << category_key(static_cast<Category>(c)) << "\":" << amount_json(s.by_category[c]);
++    o << "},\"total\":" << amount_json(s.total) << ",\"waste\":" << amount_json(s.waste)
++      << ",\"useful\":" << amount_json(s.useful) << ",\"slicer_comparable\":" << amount_json(s.slicer_comparable)
++      << ",\"waste_share\":" << opt(s.waste_share)
++      << ",\"changes\":" << s.changes << ",\"avg_flush_mm3\":" << num(s.avg_flush_mm3) << "}";
++    return o.str();
++}
++
++std::string validation_json(const ValidationResult &v)
++{
++    std::ostringstream o;
++    o << "{\"ok\":" << (v.ok ? "true" : "false") << ",\"findings\":[";
++    for (std::size_t i = 0; i < v.findings.size(); ++i) {
++        const auto &f = v.findings[i];
++        o << (i ? "," : "") << "{\"severity\":\"" << severity_key(f.severity) << "\",\"code\":\"" << esc(f.code)
++          << "\",\"message\":\"" << esc(f.message) << "\"}";
++    }
++    o << "]}";
++    return o.str();
++}
++
++// --- minimal translation table (keys are English; UI of the fork will use gettext like Bambu Studio) ---
++const std::map<std::string, std::string> &cs_table()
++{
++    static const std::map<std::string, std::string> t{
++        {"model", "Model"},
++        {"support", "Podpory"},
++        {"prime_tower", "Čisticí věž"},
++        {"chute_flush", "Proplach do žlabu"},
++        {"change_other", "Ostatní při výměně"},
++        {"start_end", "Start/konec tisku"},
++        {"title", "IQT Zero Waste – analýza tisku"},
++        {"total", "Celkem vytlačeno"},
++        {"waste", "Odpad (věž+proplach+výměny)"},
++        {"useful", "Využito v modelu"},
++        {"waste_share", "Podíl odpadu"},
++        {"changes", "Výměny filamentu"},
++        {"avg_flush", "Průměrný proplach na výměnu"},
++        {"unknown", "nelze zjistit"},
++        {"flush_kind", "Způsob proplachu"},
++        {"gcode", "G-code (měřitelné z pohybů)"},
++        {"firmware", "firmware tiskárny (hodnoty ze sliceru)"},
++        {"mixed", "smíšený"},
++        {"none", "žádný"},
++        {"notes", "Upozornění"},
++        {"checks", "Bezpečnostní kontrola"},
++        {"slicer_check", "Kontrola proti Bambu Studiu (slice_info)"},
++        {"before", "Před"},
++        {"after", "Po"},
++        {"saved", "Ušetřeno odpadu"},
++        {"model_delta", "Změna materiálu v modelu"},
++        {"same_seq", "Stejné pořadí výměn"},
++        {"printer", "Tiskárna"},
++        {"layers", "Vrstvy"},
++        {"yes", "ano"},
++        {"tower_title", "Čisticí věž (Prime Tower)"},
++        {"tower_total", "Věž celkem"},
++        {"tower_change_layers", "Vrstvy s výměnou"},
++        {"tower_sparse_layers", "Vrstvy bez výměny"},
++        {"tower_share", "Podíl věže na odpadu"},
++        {"tower_layers", "Výška věže / poslední výměna (vrstva)"},
++        {"prime_configured", "Priming podle nastavení"},
++        {"recommendation", "Doporučení"},
++        {"not_verified", "neověřeno na tiskárně"},
++        {"estimate", "Odhad úspory"},
++        {"no_recommendation", "Žádná změna se nedoporučuje"},
++        {"limits", "Omezení a vysvětlení"},
++        {"tower_vs_chute_is_not_a_saving", "Přesun proplachu ze žlabu do věže odpad nesníží – věž je odpad navíc (ověřeno na reálných souborech X1C)."},
++        {"firmware_purge_not_changed", "Proplach provádí firmware tiskárny; tento režim ho nemění."},
++        {"no_sparse_layers_rejected_collision_risk", "Volba „bez řídkých vrstev“ se nedoporučuje: je experimentální a hrozí kolize trysky s výtiskem."},
++        {"tower_above_last_change", "Věž pokračuje nad poslední výměnou (např. kvůli časosběru) – to je odpad navíc."},
++        {"prime_saving_only_multi_nozzle", "Úsporný priming (Prime Saving) nabízí Bambu Studio jen u vícetryskových tiskáren (X2D, H2D, H2C...)."},
++        {"prime_saving_already_active", "Úsporný priming je už zapnutý."},
++        {"tower_mostly_sparse_layers", "Většina věže jsou vrstvy bez výměny. Věž končí poslední výměnou – pomůže mít barevné změny co nejníž."},
++        {"bambu_warns_small_surface_defects", "Bambu upozorňuje, že úsporný priming může způsobit drobné vady povrchu."},
++        {"saving_is_lower_bound_tower_depth_not_estimated", "Odhad je spodní mez: menší hloubka věže ušetří ještě víc, to se změří až novým slicingem."},
++        {"estimate_unavailable_measure_by_reslice", "Úsporu nelze předem spočítat, změří se novým slicingem."},
++        {"estimate_ignores_100mm3_minimum", "Odhad nezohledňuje minimum 100 mm³ na výměnu."},
++        {"estimate_capped_by_measured_tower", "Odhad podle nastavení byl vyšší než skutečně změřená věž, proto je omezen na změřenou hodnotu."},
++        {"smaller_prime_volume", "priming na věži 15 mm³ místo nastavené hodnoty"},
++        {"fast_mode_uses_more_purge", "režim Fast násobí proplach (výchozí 1,2×)"},
++        {"single_colour_no_changes", "Tisk nemá výměny filamentu."},
++        {"object_purging", "Object Purging – proplach do objektu"},
++        {"infill_purging", "Infill Purging – proplach do výplně"},
++        {"prime_tower", "Prime Tower – proplach do věže (jako Prusa)"},
++        {"no_chute_purge", "do žlabu se nic neproplachuje"},
++        {"prime_from_filament_settings", "množství do věže se řídí nastavením filamentu"},
++        {"tower_needed_for_purge", "věž je potřeba pro proplach"},
++        {"tower_cleaning_volume", "kolik se po výměně vytiskne do věže (mm³) – Filament → Filament change"},
++        {"prime_volume_unknown_default_45", "Soubor neobsahuje současné množství do věže, počítá se s výchozími 45 mm³."},
++        {"no_purge_in_object_height", "ve výšce objektu není žádný proplach (výměny jsou jen přepnutí trysky)"},
++        {"no_purge_on_this_print", "Tento tisk nemá žádný proplach do žlabu – není co ukládat do objektů ani výplně."},
++        {"no_chute_purge_tower_is_the_waste", "Do žlabu se tu neproplachuje nic (každá barva má svou trysku). Celý odpad je věž – zmenší ji úsporný priming (Prime Saving)."},
++        {"no_purge_to_move", "Výměny nemají žádný proplach do žlabu, není co přesunout."},
++        {"tower_purge_same_grams_as_today", "Při stejném čištění je odpad v gramech podobný jako dnes, jen skončí ve věži místo ve žlabu. Úspora přijde až s menším množstvím po zkušebním tisku."},
++        {"calibrate_down_with_test_tower", "Na věži je vidět, kdy je barva čistá. Po zkušebním tisku lze množství snižovat (tower_factor v iqt_zero_waste.ini, např. 0.8 → 0.6) a tím opravdu šetřit."},
++        {"prime_per_filament_not_per_pair", "Bambu Studio nastavuje množství do věže pro každý filament zvlášť, ne pro dvojici barev. IQT bere nejnáročnější přechod do daného filamentu."},
++        {"tower_footprint_grows", "Větší množství na výměnu = větší (hlubší) věž."},
++        {"firmware_zero_purge_unverified", "U X2D/H2D řídí proplach firmware. Že při nulovém proplachu do žlabu opravdu nic nevyteče, se ověří prvním tiskem."},
++        {"tower_purge_costs_more_than_today", "Odhad vychází hůř než dnes, protože se pro každý filament bere nejnáročnější přechod. Snižte tower_factor nebo zůstaňte u proplachu do žlabu."},
++        {"objects", "Objekty"},
++        {"suitable", "VHODNÝ"},
++        {"unsuitable", "nevhodný"},
++        {"capacity", "kapacita ve vrstvách s výměnou"},
++        {"purge_before", "Proplach do žlabu teď"},
++        {"purge_after", "Proplach po optimalizaci (odhad)"},
++        {"functional_part", "označen jako funkční díl"},
++        {"surface_purge_not_allowed", "smíšená barva na povrchu objektu není povolená"},
++        {"transparent_walls", "průsvitné stěny – smíšená výplň by byla vidět"},
++        {"no_sparse_infill", "nemá řídkou výplň"},
++        {"material_incompatible", "nekompatibilní materiál (např. PLA × PETG)"},
++        {"material_unverified", "kombinace materiálů není ověřená"},
++        {"no_changes_in_object_height", "ve výšce objektu nejsou žádné výměny"},
++        {"low_capacity", "pojme jen malou část proplachu (pod mezí min_share, výchozí 10 %)"},
++        {"estimate_only_reslice_required", "Je to odhad. Skutečnou úsporu ukáže nový slicing a `iqt_ipe compare`."},
++        {"mixed_colour_on_object_surface", "Na povrchu vybraného objektu bude smíšená barva."},
++        {"bambu_infill_order_constraint", "Bambu Studio použije výplň jen tehdy, když to dovolí pořadí tisku stěn a výplně; skutečná úspora může být nižší."},
++        {"tower_required_adds_waste", "Proplach do objektu/výplně funguje jen se zapnutou věží. Věž přidá vlastní odpad, který odhad nezahrnuje."},
++        {"selected_object_unsuitable", "Některý vybraný objekt není vhodný a nebude použit."},
++        {"disable_unsafe_existing", "vypnout – stávající nastavení je nebezpečné"},
++        {"required_for_flush_into", "nutné pro proplach do objektu/výplně"},
++        {"object_purging_selected", "proplach do tohoto objektu"},
++        {"infill_purging_selected", "proplach do výplně tohoto objektu"},
++        {"infill_only", "jen výplň, ne stěny"},
++        {"no_suitable_object", "Žádný objekt není vhodný."},
++        {"no_objects", "V G-code nejsou označené objekty."},
++        {"per_object_settings_not_in_gcode", "Nastavení jednotlivých objektů se v G-code neukládá; IQT vidí jen globální hodnoty."},
++        {"sequential_print_no_prime_tower", "Tisk po objektech neumožňuje čisticí věž."},
++        {"no_prime_tower", "Tisk nemá čisticí věž."},
++        {"no_safe_tower_setting_left", "Žádné další bezpečné nastavení věže nezbývá."},
++        {"NO", "NE"},
++    };
++    return t;
++}
++
++std::string tr(const std::string &key, Lang lang)
++{
++    if (lang == Lang::cs) {
++        auto it = cs_table().find(key);
++        if (it != cs_table().end()) return it->second;
++    }
++    return key;
++}
++
++// Left-aligns a UTF-8 label to `width` characters (printf counts bytes, not characters).
++std::string pad(const std::string &s, std::size_t width)
++{
++    std::size_t chars = 0;
++    for (unsigned char c : s) if ((c & 0xC0) != 0x80) ++chars;
++    std::string r = "  " + s;
++    if (chars < width) r.append(width - chars, ' ');
++    else r += ' ';
++    return r;
++}
++
++std::string fmt_amount(const Amount &a, Lang lang)
++{
++    char b[160];
++    if (a.g) {
++        if (a.cost) std::snprintf(b, sizeof b, "%8.2f g  (%9.1f mm3, cena %.2f)", *a.g, a.mm3, *a.cost);
++        else        std::snprintf(b, sizeof b, "%8.2f g  (%9.1f mm3)", *a.g, a.mm3);
++    } else {
++        std::snprintf(b, sizeof b, "%9.1f mm3  (g: %s)", a.mm3, tr("unknown", lang).c_str());
++    }
++    return b;
++}
++
++} // namespace
++
++std::string translate(const std::string &key, Lang lang) { return tr(key, lang); }
++
++std::string to_text(const TowerReport &t, const Plan &p, double dens, Lang lang)
++{
++    std::ostringstream o;
++    char b[160];
++    auto g = [&](double mm3) {
++        if (dens > 0) std::snprintf(b, sizeof b, "%8.2f g  (%9.1f mm3)", mm3 * dens / 1000, mm3);
++        else std::snprintf(b, sizeof b, "%9.1f mm3", mm3);
++        return std::string(b);
++    };
++    o << "=== " << tr("tower_title", lang) << " ===\n";
++    if (t.present) {
++        o << pad(tr("tower_total", lang), 40) << g(t.total_mm3) << "\n";
++        o << pad(tr("tower_change_layers", lang), 40) << g(t.change_layers_mm3) << "  (" << t.change_layers << ")\n";
++        o << pad(tr("tower_sparse_layers", lang), 40) << g(t.sparse_layers_mm3) << "  (" << t.sparse_layers << ")";
++        if (t.sparse_share) { std::snprintf(b, sizeof b, "  %.0f %%", *t.sparse_share * 100); o << b; }
++        o << "\n";
++        if (t.share_of_waste) { std::snprintf(b, sizeof b, "%8.1f %%\n", *t.share_of_waste * 100); o << pad(tr("tower_share", lang), 40) << b; }
++        std::snprintf(b, sizeof b, "%d / %d\n", t.last_tower_layer + 1, t.last_change_layer + 1);
++        o << pad(tr("tower_layers", lang), 40) << b;
++    }
++    if (t.configured_prime_mm3) o << pad(tr("prime_configured", lang), 40) << g(*t.configured_prime_mm3) << "\n";
++    o << "\n" << tr("recommendation", lang) << ":\n";
++    if (p.changes.empty()) o << "  " << tr("no_recommendation", lang) << "\n";
++    for (const auto &c : p.changes)
++        o << "  " << (c.scope == "global" ? "" : c.scope + "  ") << c.key << " = " << c.new_value << "  (" << tr(c.reason_key, lang) << ")"
++          << (c.verified ? "" : "  [" + tr("not_verified", lang) + "]") << "\n";
++    if (p.est_saved_mm3) o << "  " << tr("estimate", lang) << ": " << g(*p.est_saved_mm3) << "\n";
++    for (const auto &k : p.blockers) o << "  - " << tr(k, lang) << "\n";
++    o << "\n" << tr("limits", lang) << ":\n";
++    for (const auto &k : p.limitations) o << "  - " << tr(k, lang) << "\n";
++    return o.str();
++}
++
++std::string to_text(const Plan &p, double dens, Lang lang)
++{
++    std::ostringstream o;
++    char b[200];
++    auto g = [&](double mm3) {
++        if (dens > 0) std::snprintf(b, sizeof b, "%.2f g (%.1f mm3)", mm3 * dens / 1000, mm3);
++        else std::snprintf(b, sizeof b, "%.1f mm3", mm3);
++        return std::string(b);
++    };
++    o << "=== " << tr(mode_key(p.mode), lang) << " ===\n";
++    o << tr("objects", lang) << ":\n";
++    for (const auto &v : p.objects) {
++        o << "  [" << (v.suitable ? tr("suitable", lang) : tr("unsuitable", lang)) << "] " << v.name << " (id " << v.object_id
++          << "), " << tr("capacity", lang) << " " << g(v.capacity_mm3) << "\n";
++        for (const auto &r : v.reasons) o << "      - " << tr(r, lang) << "\n";
++    }
++    o << "\n" << tr("recommendation", lang) << ":\n";
++    if (p.changes.empty()) o << "  " << tr("no_recommendation", lang) << "\n";
++    for (const auto &c : p.changes)
++        o << "  " << c.scope << "  " << c.key << " = " << c.new_value << "  (" << tr(c.reason_key, lang) << ")"
++          << (c.verified ? "" : "  [" + tr("not_verified", lang) + "]") << "\n";
++    for (const auto &k : p.blockers) o << "  - " << tr(k, lang) << "\n";
++    if (p.est_purge_before_mm3) o << "  " << tr("purge_before", lang) << ": " << g(*p.est_purge_before_mm3) << "\n";
++    if (p.est_purge_after_mm3)  o << "  " << tr("purge_after", lang) << ": " << g(*p.est_purge_after_mm3) << "\n";
++    if (p.est_saved_mm3)        o << "  " << tr("estimate", lang) << ": " << g(*p.est_saved_mm3) << "\n";
++    o << "\n" << tr("limits", lang) << ":\n";
++    for (const auto &k : p.limitations) o << "  - " << tr(k, lang) << "\n";
++    return o.str();
++}
++
++std::string to_json(const Analysis &a, const WasteSummary &s, const ValidationResult &v)
++{
++    std::ostringstream o;
++    o << "{\"source\":\"" << esc(a.source) << "\",\"generator\":\"" << esc(a.generator)
++      << "\",\"printer_model\":\"" << esc(a.printer_model) << "\",\"layers\":" << a.layers
++      << ",\"flush_kind\":\"" << flush_kind_key(a.flush_kind) << "\",\"prime_tower_enabled\":"
++      << (a.prime_tower_enabled ? "true" : "false") << ",\"prime_tower_found\":" << (a.prime_tower_found ? "true" : "false")
++      << ",\"tower_interface_purge_raw\":" << num(a.tower_interface_purge_raw)
++      << ",\"slicer_total_g\":" << opt(a.slicer_total_g) << ",\"filaments\":[";
++    for (std::size_t i = 0; i < a.filaments.size(); ++i) {
++        const auto &f = a.filaments[i];
++        o << (i ? "," : "") << "{\"index\":" << f.index << ",\"type\":\"" << esc(f.type) << "\",\"color\":\"" << esc(f.color)
++          << "\",\"diameter_mm\":" << num(f.diameter_mm) << ",\"density_g_cm3\":" << num(f.density_g_cm3)
++          << ",\"cost_per_kg\":" << num(f.cost_per_kg) << "}";
++    }
++    o << "],\"usage\":{";
++    bool first = true;
++    for (const auto &[idx, u] : a.usage) {
++        o << (first ? "" : ",") << '"' << idx << "\":{";
++        first = false;
++        for (std::size_t c = 0; c < kCategoryCount; ++c)
++            o << (c ? "," : "") << '"' << category_key(static_cast<Category>(c)) << "\":" << num(u.mm3[c]);
++        o << "}";
++    }
++    o << "},\"changes\":[";
++    for (std::size_t i = 0; i < a.changes.size(); ++i) {
++        const auto &c = a.changes[i];
++        o << (i ? "," : "") << "{\"seq\":" << c.seq << ",\"from\":" << c.from << ",\"to\":" << c.to << ",\"layer\":" << c.layer
++          << ",\"z\":" << num(c.z) << ",\"flush_mm3\":" << num(c.flush_mm3) << ",\"kind\":\"" << flush_kind_key(c.kind) << "\"}";
++    }
++    o << "],\"notes\":[";
++    for (std::size_t i = 0; i < a.notes.size(); ++i) o << (i ? "," : "") << '"' << esc(a.notes[i]) << '"';
++    o << "],\"summary\":" << summary_json(s) << ",\"validation\":" << validation_json(v) << "}";
++    return o.str();
++}
++
++std::string to_json(const Comparison &c, const ValidationResult &v)
++{
++    std::ostringstream o;
++    o << "{\"before\":" << summary_json(c.before) << ",\"after\":" << summary_json(c.after)
++      << ",\"waste_saved\":" << amount_json(c.waste_saved) << ",\"waste_saved_share\":" << opt(c.waste_saved_share)
++      << ",\"model_delta\":" << amount_json(c.model_delta)
++      << ",\"same_change_sequence\":" << (c.same_change_sequence ? "true" : "false")
++      << ",\"validation\":" << validation_json(v) << "}";
++    return o.str();
++}
++
++std::string to_text(const Analysis &a, const WasteSummary &s, const ValidationResult &v, Lang lang)
++{
++    std::ostringstream o;
++    o << "=== " << tr("title", lang) << " ===\n" << a.source << "\n";
++    if (!a.generator.empty()) o << a.generator << "\n";
++    o << tr("printer", lang) << ": " << (a.printer_model.empty() ? tr("unknown", lang) : a.printer_model)
++      << "   " << tr("layers", lang) << ": " << a.layers << "\n\n";
++    for (std::size_t c = 0; c < kCategoryCount; ++c) {
++        const auto &am = s.by_category[c];
++        if (am.mm3 <= 0) continue;
++        o << pad(tr(category_key(static_cast<Category>(c)), lang), 34) << fmt_amount(am, lang) << "\n";
++    }
++    o << "  ----------------------------------------------------------\n";
++    char b[96];
++    o << pad(tr("total", lang), 34) << fmt_amount(s.total, lang) << "\n";
++    o << pad(tr("useful", lang), 34) << fmt_amount(s.useful, lang) << "\n";
++    o << pad(tr("waste", lang), 34) << fmt_amount(s.waste, lang) << "\n";
++    if (s.waste_share) { std::snprintf(b, sizeof b, "%8.1f %%\n", *s.waste_share * 100); o << pad(tr("waste_share", lang), 34) << b; }
++    std::snprintf(b, sizeof b, "%8zu\n", s.changes); o << pad(tr("changes", lang), 34) << b;
++    if (s.changes) { std::snprintf(b, sizeof b, "%8.1f mm3\n", s.avg_flush_mm3); o << pad(tr("avg_flush", lang), 34) << b; }
++    o << "  " << tr("flush_kind", lang) << ": " << tr(flush_kind_key(a.flush_kind), lang) << "\n";
++    if (a.slicer_total_g && s.slicer_comparable.g) {
++        double diff = (*s.slicer_comparable.g - *a.slicer_total_g) / (*a.slicer_total_g > 0 ? *a.slicer_total_g : 1) * 100;
++        std::snprintf(b, sizeof b, "  %s: %.2f g vs IPE %.2f g (%+.1f %%)\n", tr("slicer_check", lang).c_str(),
++                      *a.slicer_total_g, *s.slicer_comparable.g, diff);
++        o << b;
++    }
++    if (!a.notes.empty()) {
++        o << "\n" << tr("notes", lang) << ":\n";
++        for (const auto &n : a.notes) o << "  - " << n << "\n";
++    }
++    o << "\n" << tr("checks", lang) << ": " << (v.ok ? "OK" : "FAIL") << "\n";
++    for (const auto &f : v.findings) o << "  [" << severity_key(f.severity) << "] " << f.message << "\n";
++    return o.str();
++}
++
++std::string to_text(const Comparison &c, const ValidationResult &v, Lang lang)
++{
++    std::ostringstream o;
++    o << "=== " << tr("title", lang) << " – " << tr("before", lang) << " / " << tr("after", lang) << " ===\n";
++    o << "  " << tr("waste", lang) << "\n    " << tr("before", lang) << ": " << fmt_amount(c.before.waste, lang)
++      << "\n    " << tr("after", lang) << ":  " << fmt_amount(c.after.waste, lang) << "\n";
++    o << "  " << tr("saved", lang) << ": " << fmt_amount(c.waste_saved, lang);
++    if (c.waste_saved_share) { char b[32]; std::snprintf(b, sizeof b, "  (%.1f %%)", *c.waste_saved_share * 100); o << b; }
++    o << "\n  " << tr("model_delta", lang) << ": " << fmt_amount(c.model_delta, lang) << "\n";
++    o << "  " << tr("same_seq", lang) << ": " << tr(c.same_change_sequence ? "yes" : "NO", lang) << "\n";
++    o << "\n" << tr("checks", lang) << ": " << (v.ok ? "OK" : "FAIL") << "\n";
++    for (const auto &f : v.findings) o << "  [" << severity_key(f.severity) << "] " << f.message << "\n";
++    return o.str();
++}
++
++} // namespace iqt::ipe
+diff --git a/src/iqt_ipe/src/Savings.cpp b/src/iqt_ipe/src/Savings.cpp
+new file mode 100644
+index 0000000..d2c75af
+--- /dev/null
++++ b/src/iqt_ipe/src/Savings.cpp
+@@ -0,0 +1,106 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include "iqt/ipe/Savings.hpp"
++
++#include <cmath>
++
++namespace iqt::ipe {
++
++double mm3_to_g(double mm3, double density_g_cm3)
++{
++    if (!(density_g_cm3 > 0)) return NAN;
++    return mm3 * density_g_cm3 / 1000.0;          // 1 cm3 = 1000 mm3
++}
++
++namespace {
++
++// Adds the volume of one filament to an Amount, tracking whether grams / cost stay known.
++struct Acc {
++    double mm3 = 0, g = 0, cost = 0;
++    bool g_ok = true, cost_ok = true;
++    void add(double v, const FilamentInfo *f, double fallback_cost)
++    {
++        if (v == 0) return;
++        mm3 += v;
++        double dens = f ? f->density_g_cm3 : NAN;
++        double grams = mm3_to_g(v, dens);
++        if (std::isnan(grams)) { g_ok = false; cost_ok = false; return; }
++        g += grams;
++        double price = (f && f->cost_per_kg > 0) ? f->cost_per_kg : fallback_cost;
++        if (!(price > 0)) { cost_ok = false; return; }
++        cost += grams / 1000.0 * price;
++    }
++    Amount amount() const
++    {
++        Amount a; a.mm3 = mm3;
++        if (g_ok) a.g = g;
++        if (cost_ok && g_ok) a.cost = cost;
++        return a;
++    }
++};
++
++Amount diff(const Amount &x, const Amount &y)   // x - y
++{
++    Amount r; r.mm3 = x.mm3 - y.mm3;
++    if (x.g && y.g) r.g = *x.g - *y.g;
++    if (x.cost && y.cost) r.cost = *x.cost - *y.cost;
++    return r;
++}
++
++} // namespace
++
++WasteSummary summarize(const Analysis &a, const SummaryOptions &opt)
++{
++    std::array<Acc, kCategoryCount> cat{};
++    Acc total, waste, useful, comparable;
++    for (const auto &[idx, u] : a.usage) {
++        const FilamentInfo *f = a.filament(idx);
++        for (std::size_t c = 0; c < kCategoryCount; ++c) {
++            double v = u.mm3[c];
++            cat[c].add(v, f, opt.fallback_cost_per_kg);
++            total.add(v, f, opt.fallback_cost_per_kg);
++            auto cc = static_cast<Category>(c);
++            if (cc == Category::PrimeTower || cc == Category::ChuteFlush || cc == Category::ChangeOther)
++                waste.add(v, f, opt.fallback_cost_per_kg);
++            if (cc == Category::Model)
++                useful.add(v, f, opt.fallback_cost_per_kg);
++        }
++        double eonly = 0;
++        if (auto it = a.eonly_outside_flush_mm3.find(idx); it != a.eonly_outside_flush_mm3.end()) eonly = it->second;
++        comparable.add(u.total_mm3() - eonly, f, opt.fallback_cost_per_kg);
++    }
++    WasteSummary s;
++    for (std::size_t c = 0; c < kCategoryCount; ++c) s.by_category[c] = cat[c].amount();
++    s.total  = total.amount();
++    s.waste  = waste.amount();
++    s.useful = useful.amount();
++    s.slicer_comparable = comparable.amount();
++    if (s.total.g && s.waste.g && *s.total.g > 0) s.waste_share = *s.waste.g / *s.total.g;
++    else if (s.total.mm3 > 0)                     s.waste_share = s.waste.mm3 / s.total.mm3;
++    s.changes = a.changes.size();
++    if (!a.changes.empty()) {
++        double sum = 0; for (const auto &c : a.changes) sum += c.flush_mm3;
++        s.avg_flush_mm3 = sum / static_cast<double>(a.changes.size());
++    }
++    return s;
++}
++
++Comparison compare(const Analysis &before, const Analysis &after, const SummaryOptions &opt)
++{
++    Comparison c;
++    c.before = summarize(before, opt);
++    c.after  = summarize(after, opt);
++    c.waste_saved = diff(c.before.waste, c.after.waste);
++    if (c.waste_saved.g && c.before.waste.g && *c.before.waste.g > 0)
++        c.waste_saved_share = *c.waste_saved.g / *c.before.waste.g;
++    else if (c.before.waste.mm3 > 0)
++        c.waste_saved_share = c.waste_saved.mm3 / c.before.waste.mm3;
++    c.model_delta = diff(c.after.useful, c.before.useful);
++
++    c.same_change_sequence = before.changes.size() == after.changes.size();
++    for (std::size_t i = 0; c.same_change_sequence && i < before.changes.size(); ++i)
++        c.same_change_sequence = before.changes[i].from == after.changes[i].from &&
++                                 before.changes[i].to == after.changes[i].to;
++    return c;
++}
++
++} // namespace iqt::ipe
+diff --git a/src/iqt_ipe/src/Scene.cpp b/src/iqt_ipe/src/Scene.cpp
+new file mode 100644
+index 0000000..8b5705e
+--- /dev/null
++++ b/src/iqt_ipe/src/Scene.cpp
+@@ -0,0 +1,80 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include "iqt/ipe/Plan.hpp"
++#include "iqt/ipe/Util.hpp"
++
++#include <algorithm>
++#include <cstdlib>
++#include <set>
++
++namespace iqt::ipe {
++
++namespace {
++
++std::string cfg(const Analysis &a, const char *key)
++{
++    auto it = a.config.find(key);
++    return it == a.config.end() ? std::string() : it->second;
++}
++
++bool cfg_true(const Analysis &a, const char *key)
++{
++    const std::string v(trim(cfg(a, key)));
++    return v == "1" || v == "true";
++}
++
++bool contains(const std::vector<int> &v, int x) { return std::find(v.begin(), v.end(), x) != v.end(); }
++
++// "#RRGGBBAA" with alpha below FF = translucent filament colour in Bambu Studio.
++bool translucent(const std::string &color)
++{
++    if (color.size() != 9 || color[0] != '#') return false;
++    return std::strtol(color.substr(7, 2).c_str(), nullptr, 16) < 0xFF;
++}
++
++} // namespace
++
++Scene scene_from_analysis(const Analysis &a, const SceneHints &hints)
++{
++    Scene s;
++    s.prime_tower_enabled = a.prime_tower_enabled || a.prime_tower_found;
++    s.sequential_print = trim(cfg(a, "print_sequence")) == "by object";
++
++    double density = 0;
++    if (std::string d(trim(cfg(a, "sparse_infill_density"))); !d.empty()) {
++        if (d.back() == '%') d.pop_back();
++        density = to_double(d, 0) / 100.0;
++    }
++    const bool fi_infill = cfg_true(a, "flush_into_infill");
++    const bool fi_objects = cfg_true(a, "flush_into_objects");
++
++    for (const auto &[id, u] : a.objects) {
++        SceneObject o;
++        o.id = id;
++        o.name = u.name.empty() ? "#" + std::to_string(id) : u.name;
++        o.wall_filament = -1;
++        double best = 0;
++        for (const auto &[fil, v] : u.wall_by_filament)
++            if (v > best) { best = v; o.wall_filament = fil; }
++        if (const FilamentInfo *f = a.filament(o.wall_filament)) o.transparent_walls = translucent(f->color);
++        o.sparse_infill_density = density;
++        o.functional = contains(hints.functional, id);
++        o.allow_surface_purge = contains(hints.allow_surface, id);
++        o.flush_into_infill_now = fi_infill;
++        o.flush_into_objects_now = fi_objects;
++
++        std::set<int> layers;
++        for (const auto &[l, v] : u.sparse_infill_by_layer) layers.insert(l);
++        for (const auto &[l, v] : u.other_by_layer) layers.insert(l);
++        for (int l : layers) {
++            LayerCapacity c;
++            c.layer = l;
++            if (auto it = u.sparse_infill_by_layer.find(l); it != u.sparse_infill_by_layer.end()) c.sparse_infill_mm3 = it->second;
++            if (auto it = u.other_by_layer.find(l); it != u.other_by_layer.end()) c.other_mm3 = it->second;
++            o.layers.push_back(c);
++        }
++        s.objects.push_back(std::move(o));
++    }
++    return s;
++}
++
++} // namespace iqt::ipe
+diff --git a/src/iqt_ipe/src/Session.cpp b/src/iqt_ipe/src/Session.cpp
+new file mode 100644
+index 0000000..388b5b9
+--- /dev/null
++++ b/src/iqt_ipe/src/Session.cpp
+@@ -0,0 +1,98 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include "iqt/ipe/Session.hpp"
++
++namespace iqt::ipe {
++
++const char *session_state_key(SessionState s)
++{
++    switch (s) {
++    case SessionState::Empty:     return "empty";
++    case SessionState::Analyzed:  return "analyzed";
++    case SessionState::Planned:   return "planned";
++    case SessionState::Previewed: return "previewed";
++    case SessionState::Applied:   return "applied";
++    case SessionState::Rejected:  return "rejected";
++    }
++    return "empty";
++}
++
++void Session::analyze(Analysis original, Scene scene, CurrentValues current)
++{
++    m_original = std::move(original);
++    m_scene = std::move(scene);
++    m_current = std::move(current);
++    m_plan.reset(); m_cmp.reset(); m_val.reset(); m_undo = {};
++    m_state = SessionState::Analyzed;
++}
++
++const Analysis &Session::original() const
++{
++    require(m_original.has_value(), "No print analysed yet.");
++    return *m_original;
++}
++
++const Plan &Session::optimize(Mode mode, const PlanOptions &opt)
++{
++    require(m_original.has_value(), "Analyze the print first.");
++    require(m_state != SessionState::Applied, "Reset the applied optimization before choosing another mode.");
++    m_plan = make_plan(mode, *m_original, m_scene, opt);   // replaces any previous mode: modes never combine
++    m_cmp.reset(); m_val.reset();
++    m_state = SessionState::Planned;
++    return *m_plan;
++}
++
++const Comparison &Session::preview(const Analysis &optimized, const ValidationOptions &vopt)
++{
++    require(m_state == SessionState::Planned || m_state == SessionState::Previewed, "Optimize the print before preview.");
++    require(m_plan && m_plan->feasible, "The selected mode is not feasible for this print.");
++    m_cmp = compare(*m_original, optimized);
++    m_val = validate_optimized(*m_original, optimized, vopt);
++    m_state = SessionState::Previewed;
++    return *m_cmp;
++}
++
++ConfigPatch Session::patch_from_plan(const Plan &p)
++{
++    ConfigPatch patch;
++    for (const auto &c : p.changes) patch.set.push_back({c.scope, c.key, c.new_value});
++    return patch;
++}
++
++ConfigPatch Session::apply()
++{
++    require(m_state == SessionState::Previewed, "Preview the optimization before applying it.");
++    require(m_val && m_val->ok, "Validation failed: the optimization cannot be applied.");
++    ConfigPatch patch = patch_from_plan(*m_plan);
++    m_undo = {};
++    for (const auto &v : patch.set) {
++        auto it = m_current.find(v.scope + "|" + v.key);
++        // Unknown current value: the fork must supply it; refusing is safer than guessing a default.
++        require(it != m_current.end(), "Current value of a changed setting is unknown, cannot build the undo patch.");
++        m_undo.set.push_back({v.scope, v.key, it->second});
++    }
++    m_state = SessionState::Applied;
++    return patch;
++}
++
++ConfigPatch Session::reset()
++{
++    require(m_original.has_value(), "Nothing to reset.");
++    ConfigPatch undo = m_state == SessionState::Applied ? m_undo : ConfigPatch{};
++    m_plan.reset(); m_cmp.reset(); m_val.reset(); m_undo = {};
++    m_state = SessionState::Analyzed;
++    return undo;
++}
++
++void Session::reject()
++{
++    require(m_original.has_value(), "Nothing to reject.");
++    require(m_state != SessionState::Applied, "Use Reset to undo an applied optimization.");
++    m_state = SessionState::Rejected;
++}
++
++bool Session::can_export() const
++{
++    return m_state == SessionState::Applied && m_val && m_val->ok;
++}
++
++} // namespace iqt::ipe
+diff --git a/src/iqt_ipe/src/Tower.cpp b/src/iqt_ipe/src/Tower.cpp
+new file mode 100644
+index 0000000..73ae95c
+--- /dev/null
++++ b/src/iqt_ipe/src/Tower.cpp
+@@ -0,0 +1,83 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include "iqt/ipe/Tower.hpp"
++#include "iqt/ipe/Util.hpp"
++
++#include <algorithm>
++#include <set>
++
++namespace iqt::ipe {
++
++namespace {
++
++std::vector<double> numbers(const Analysis &a, const char *key)
++{
++    std::vector<double> out;
++    auto it = a.config.find(key);
++    if (it == a.config.end()) return out;
++    for (const auto &v : split_list(it->second)) out.push_back(to_double(v, NAN));
++    return out;
++}
++
++double at_or(const std::vector<double> &v, int idx, double fallback)
++{
++    if (v.empty()) return fallback;
++    double x = (idx >= 0 && static_cast<std::size_t>(idx) < v.size()) ? v[static_cast<std::size_t>(idx)] : v.front();
++    return x == x ? x : fallback;
++}
++
++} // namespace
++
++TowerReport analyze_tower(const Analysis &a)
++{
++    TowerReport t;
++    std::set<int> change_layers;
++    for (const auto &c : a.changes) change_layers.insert(c.layer);
++    t.change_layers = static_cast<int>(change_layers.size());
++    t.last_change_layer = change_layers.empty() ? -1 : *change_layers.rbegin();
++
++    for (const auto &[layer, v] : a.tower_by_layer) {
++        if (v <= 0) continue;
++        t.present = true;
++        t.total_mm3 += v;
++        ++t.tower_layers;
++        t.last_tower_layer = std::max(t.last_tower_layer, layer);
++        if (change_layers.count(layer)) t.change_layers_mm3 += v;
++        else { t.sparse_layers_mm3 += v; ++t.sparse_layers; }
++    }
++    if (t.present) {
++        t.first_layer_mm3 = a.tower_by_layer.begin()->second;
++        t.sparse_share = t.sparse_layers_mm3 / t.total_mm3;
++        const double waste = t.total_mm3 + a.total_mm3(Category::ChuteFlush) + a.total_mm3(Category::ChangeOther);
++        if (waste > 0) t.share_of_waste = t.total_mm3 / waste;
++        if (t.last_tower_layer > t.last_change_layer && t.last_change_layer >= 0)
++            t.notes.push_back("tower_above_last_change");   // e.g. timelapse: tower to full height
++    }
++
++    // settings
++    if (auto it = a.config.find("prime_volume_mode"); it != a.config.end()) t.prime_volume_mode = it->second;
++    t.multi_nozzle = numbers(a, "nozzle_diameter").size() >= 2;
++    if (auto it = a.config.find("support_fast_purge_mode"); it != a.config.end())
++        t.fast_purge_supported = trim(it->second) == "1" || trim(it->second) == "true";
++
++    std::vector<double> ec = numbers(a, "filament_prime_volume");
++    if (ec.empty()) ec = numbers(a, "prime_volume");            // Bambu Studio 1.x: single value
++    const std::vector<double> nc = numbers(a, "filament_prime_volume_nc");
++    if (!ec.empty() && !a.changes.empty()) {
++        const bool saving_now = t.prime_volume_mode == "Saving";
++        double configured = 0, saving = 0;
++        for (const auto &c : a.changes) {
++            double p = c.nozzle_change ? at_or(nc, c.to, at_or(ec, c.to, 0)) : at_or(ec, c.to, 0);
++            if (saving_now) p = kBambuSavingPrimeMm3;
++            configured += p;
++            saving += std::max(0.0, p - kBambuSavingPrimeMm3);
++        }
++        t.configured_prime_mm3 = configured;
++        if (t.multi_nozzle && !saving_now) t.est_saving_prime_mm3 = saving;
++    }
++    if (!t.multi_nozzle) t.notes.push_back("prime_saving_only_multi_nozzle");
++    if (t.prime_volume_mode == "Saving") t.notes.push_back("prime_saving_already_active");
++    if (t.sparse_share && *t.sparse_share > 0.5) t.notes.push_back("tower_mostly_sparse_layers");
++    return t;
++}
++
++} // namespace iqt::ipe
+diff --git a/src/iqt_ipe/src/Validator.cpp b/src/iqt_ipe/src/Validator.cpp
+new file mode 100644
+index 0000000..652fe22
+--- /dev/null
++++ b/src/iqt_ipe/src/Validator.cpp
+@@ -0,0 +1,123 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include "iqt/ipe/Validator.hpp"
++
++#include <algorithm>
++#include <cmath>
++#include <cstdio>
++
++namespace iqt::ipe {
++
++const char *severity_key(Severity s)
++{
++    switch (s) {
++    case Severity::Info:    return "info";
++    case Severity::Warning: return "warning";
++    case Severity::Error:   return "error";
++    }
++    return "info";
++}
++
++void ValidationResult::add(Severity s, std::string code, std::string msg)
++{
++    if (s == Severity::Error) ok = false;
++    findings.push_back({s, std::move(code), std::move(msg)});
++}
++
++static std::string fmt(const char *f, double a, double b = 0, double c = 0)
++{
++    char buf[256];
++    std::snprintf(buf, sizeof(buf), f, a, b, c);
++    return buf;
++}
++
++ValidationResult check_print(const Analysis &a)
++{
++    ValidationResult r;
++    if (a.counters.m620 != a.counters.m621)
++        r.add(Severity::Warning, "ams_bracket_mismatch",
++              fmt("M620 (%g) and M621 (%g) counts differ.", double(a.counters.m620), double(a.counters.m621)));
++    std::size_t no_purge = 0, low = 0;
++    long first_no = -1, first_low = -1;
++    double min_low = 1e9;
++    for (const auto &c : a.changes) {
++        if (c.from == c.to || c.from < 0) continue;
++        if (c.flush_mm3 <= 0) {
++            if (no_purge++ == 0) first_no = c.seq;
++        } else if (c.kind == FlushKind::GCode && c.flush_mm3 + 1e-6 < kBambuMinPurgeMm3 * 0.95) {
++            if (low++ == 0) first_low = c.seq;
++            min_low = std::min(min_low, c.flush_mm3);
++        }
++    }
++    if (no_purge)
++        r.add(Severity::Info, "change_without_purge",
++              fmt("%g change(s) without purge (first #%g). Expected only on dual-nozzle printers when the nozzle switches.",
++                  double(no_purge), double(first_no)));
++    if (low)
++        r.add(Severity::Warning, "purge_below_bambu_minimum",
++              fmt("%g change(s) purge less than Bambu Studio's minimum of 100 mm3 (lowest %.1f mm3, first #%g). "
++                  "Usually a custom filament-change G-code.", double(low), min_low, double(first_low)));
++    if (a.prime_tower_enabled && !a.prime_tower_found && !a.changes.empty())
++        r.add(Severity::Info, "tower_enabled_not_found", "Prime tower is enabled in settings but no tower extrusion was found.");
++    return r;
++}
++
++ValidationResult validate_optimized(const Analysis &o, const Analysis &n, const ValidationOptions &opt)
++{
++    ValidationResult r;
++
++    if (o.layers != n.layers)
++        r.add(Severity::Error, "layer_count_differs", fmt("Layer count differs: %g vs %g.", o.layers, n.layers));
++
++    if (o.changes.size() != n.changes.size()) {
++        r.add(Severity::Error, "change_count_differs",
++              fmt("Number of filament changes differs: %g vs %g.", double(o.changes.size()), double(n.changes.size())));
++    } else {
++        // Aggregate per kind so a long print does not produce thousands of lines.
++        std::size_t seq_bad = 0, purge_bad = 0;
++        long first_seq = -1, worst = -1;
++        double worst_ratio = 1e9;
++        for (std::size_t i = 0; i < o.changes.size(); ++i) {
++            const auto &a = o.changes[i], &b = n.changes[i];
++            if (a.from != b.from || a.to != b.to || a.layer != b.layer) {
++                if (seq_bad++ == 0) first_seq = static_cast<long>(i);
++                continue;
++            }
++            const double need = a.flush_mm3 * opt.min_flush_ratio;
++            if (b.flush_mm3 + 1e-6 < need) {
++                ++purge_bad;
++                double ratio = a.flush_mm3 > 0 ? b.flush_mm3 / a.flush_mm3 : 0;
++                if (ratio < worst_ratio) { worst_ratio = ratio; worst = static_cast<long>(i); }
++            }
++        }
++        if (seq_bad)
++            r.add(Severity::Error, "change_sequence_differs",
++                  fmt("%g filament change(s) differ in filament or layer (first: #%g).", double(seq_bad), double(first_seq)));
++        if (purge_bad)
++            r.add(Severity::Error, "purge_reduced",
++                  fmt("%g change(s) purge less than allowed; worst #%g keeps %.0f %% of the original purge.",
++                      double(purge_bad), double(worst), worst_ratio * 100));
++    }
++
++    auto cmp = [&](std::size_t x, std::size_t y, const char *code, const char *what) {
++        if (x != y) r.add(Severity::Error, code, std::string(what) + fmt(" count differs: %g vs %g.", double(x), double(y)));
++    };
++    cmp(o.counters.m620, n.counters.m620, "m620_count_differs", "M620 (AMS)");
++    cmp(o.counters.m621, n.counters.m621, "m621_count_differs", "M621 (AMS)");
++    cmp(o.counters.m620_other, n.counters.m620_other, "m620_other_count_differs", "M620 (other)");
++    cmp(o.counters.m620_sub, n.counters.m620_sub, "firmware_cmd_count_differs", "M620.x firmware command");
++    cmp(o.counters.tool_selects, n.counters.tool_selects, "tool_select_count_differs", "Tool select (T)");
++
++    for (const auto &[idx, u] : o.usage) {
++        double before = u[Category::Model];
++        auto it = n.usage.find(idx);
++        double after = it == n.usage.end() ? 0 : it->second[Category::Model];
++        if (before > 0 && after < before * (1.0 - opt.model_tolerance))
++            r.add(Severity::Error, "model_material_lost",
++                  fmt("Filament %g: model volume dropped from %.1f to %.1f mm3.", idx + 1, before, after));
++    }
++
++    if (r.ok) r.add(Severity::Info, "validation_passed", "All safety checks passed.");
++    return r;
++}
++
++} // namespace iqt::ipe
+diff --git a/src/libslic3r/CMakeLists.txt b/src/libslic3r/CMakeLists.txt
+index dfdbf67..d8211a2 100644
+--- a/src/libslic3r/CMakeLists.txt
++++ b/src/libslic3r/CMakeLists.txt
+@@ -752,6 +752,7 @@ set(OCCT_LIBS
+ 
+ 
+ target_link_libraries(libslic3r
++    iqt_ipe
+     noise::noise
+     libnest2d
+     admesh
+diff --git a/src/libslic3r/GCode/ToolOrdering.cpp b/src/libslic3r/GCode/ToolOrdering.cpp
+index 1636f8a..76156a5 100644
+--- a/src/libslic3r/GCode/ToolOrdering.cpp
++++ b/src/libslic3r/GCode/ToolOrdering.cpp
+@@ -1,5 +1,6 @@
+ #include "Print.hpp"
+ #include "ToolOrdering.hpp"
++#include "iqt/ipe/Materials.hpp"
+ #include "Layer.hpp"
+ #include "ClipperUtils.hpp"
+ #include "ParameterUtils.hpp"
+@@ -4057,6 +4058,17 @@ float WipingExtrusions::mark_wiping_extrusions(const Print& print, unsigned int
+ 
+                 if (!object->config().flush_into_infill && !object->config().flush_into_objects && !object->config().flush_into_support)
+                     continue;
++                // IQT Zero Waste: never purge a filament into a part made of an incompatible or unverified
++                // material (e.g. PLA into PETG). Bambu Studio itself only blocks soluble/support filaments.
++                {
++                    const int host = region.config().wall_filament.value - 1;   // 1-based in the config
++                    const auto &types = print.config().filament_type.values;
++                    auto type_of = [&types](int i) { return (i >= 0 && size_t(i) < types.size()) ? types[size_t(i)] : std::string(); };
++                    if (host >= 0 &&
++                        (iqt::ipe::purge_compatibility(type_of(int(old_extruder)), type_of(host)).compat != iqt::ipe::Compat::Compatible ||
++                         iqt::ipe::purge_compatibility(type_of(int(new_extruder)), type_of(host)).compat != iqt::ipe::Compat::Compatible))
++                        continue;
++                }
+                 bool wipe_into_infill_only = !object->config().flush_into_objects && object->config().flush_into_infill;
+                 bool is_infill_first = print.config().is_infill_first;
+                 if (is_infill_first != perimeters_done || wipe_into_infill_only) {
+diff --git a/src/slic3r/CMakeLists.txt b/src/slic3r/CMakeLists.txt
+index 3283d26..960cc42 100644
+--- a/src/slic3r/CMakeLists.txt
++++ b/src/slic3r/CMakeLists.txt
+@@ -378,6 +378,8 @@ set(SLIC3R_GUI_SOURCES
+     GUI/Monitor.cpp
+     GUI/Monitor.hpp
+     GUI/WebViewDialog.cpp
++    GUI/IQTZeroWaste.cpp
++    GUI/IQTZeroWaste.hpp
+     GUI/WebViewDialog.hpp
+     GUI/WebViewSecurity.hpp
+     GUI/PrinterWebView.cpp
+@@ -892,7 +894,7 @@ else ()
+     find_library(HPDF_LIBRARY NAMES hpdf hpdfd HINTS lib REQUIRED)
+ endif ()
+ 
+-target_link_libraries(libslic3r_gui libslic3r cereal imgui imguizmo minilzo GLEW::GLEW OpenGL::GL hidapi
++target_link_libraries(libslic3r_gui libslic3r iqt_ipe cereal imgui imguizmo minilzo GLEW::GLEW OpenGL::GL hidapi
+     ${HPDF_LIBRARY}
+     ${wxWidgets_LIBRARIES} glfw libcurl OpenSSL::SSL OpenSSL::Crypto)
+ #target_link_libraries(libslic3r_gui libslic3r cereal imgui imguizmo minilzo GLEW::GLEW OpenGL::GL hidapi libcurl OpenSSL::SSL OpenSSL::Crypto ${wxWidgets_LIBRARIES} glfw)
+diff --git a/src/slic3r/GUI/IQTZeroWaste.cpp b/src/slic3r/GUI/IQTZeroWaste.cpp
+new file mode 100644
+index 0000000..03e69a2
+--- /dev/null
++++ b/src/slic3r/GUI/IQTZeroWaste.cpp
+@@ -0,0 +1,115 @@
++// IQT Zero Waste – panel inside Bambu Studio (fork)
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include "IQTZeroWaste.hpp"
++
++#include "I18N.hpp"
++#include "GUI_App.hpp"
++#include "MainFrame.hpp"
++#include "Widgets/WebView.hpp"
++#include "libslic3r/AppConfig.hpp"
++
++#include "iqt/ipe/PostProcess.hpp"
++
++#include <boost/filesystem.hpp>
++#include <boost/log/trivial.hpp>
++#include <boost/nowide/convert.hpp>
++
++#include <wx/sizer.h>
++#include <wx/stattext.h>
++#include <wx/webview.h>
++
++#include <thread>
++
++namespace Slic3r { namespace GUI {
++
++static IQTZeroWasteFrame *s_frame = nullptr;
++
++IQTZeroWasteFrame *IQTZeroWasteFrame::instance(bool create)
++{
++    if (!s_frame && create && wxGetApp().mainframe)
++        s_frame = new IQTZeroWasteFrame(wxGetApp().mainframe);
++    return s_frame;
++}
++
++IQTZeroWasteFrame::IQTZeroWasteFrame(wxWindow *parent)
++    : DPIFrame(parent, wxID_ANY, "IQT Zero Waste", wxDefaultPosition, wxDefaultSize,
++               wxDEFAULT_FRAME_STYLE | wxFRAME_FLOAT_ON_PARENT, "IQTZeroWaste")
++{
++    SetBackgroundColour(*wxWHITE);
++    auto *sizer = new wxBoxSizer(wxVERTICAL);
++    m_status = new wxStaticText(this, wxID_ANY, _L("IQT Zero Waste: slice a plate to see the analysis."));
++    sizer->Add(m_status, 0, wxALL | wxEXPAND, FromDIP(8));
++    m_web = WebView::CreateWebView(this, "about:blank", "IQTZeroWaste");
++    if (m_web) sizer->Add(m_web, 1, wxEXPAND);
++    SetSizer(sizer);
++    SetSize(FromDIP(wxSize(1100, 860)));
++    CenterOnParent();
++    // Closing only hides the window; it is reused for the next slicing.
++    Bind(wxEVT_CLOSE_WINDOW, [this](wxCloseEvent &e) {
++        if (e.CanVeto()) { e.Veto(); Hide(); } else { s_frame = nullptr; e.Skip(); }
++    });
++}
++
++void IQTZeroWasteFrame::on_dpi_changed(const wxRect &) { Layout(); Refresh(); }
++
++void IQTZeroWasteFrame::show_message(const wxString &msg)
++{
++    if (m_status) m_status->SetLabel(msg);
++}
++
++void IQTZeroWasteFrame::show_report(const std::string &report_path_utf8)
++{
++    m_last_report = report_path_utf8;
++    show_message(_L("IQT Zero Waste: analysis of the last slicing (the G-code is only read, never changed)."));
++    if (m_web) {
++        wxString url = "file:///" + wxString::FromUTF8(report_path_utf8.c_str());
++        url.Replace("\\", "/");
++        WebView::LoadUrl(m_web, url);
++    }
++}
++
++void IQTZeroWasteFrame::show_window()
++{
++    IQTZeroWasteFrame *f = instance(true);
++    if (!f) return;
++    if (!f->m_last_report.empty()) f->show_report(f->m_last_report);
++    f->Show();
++    f->Raise();
++}
++
++void IQTZeroWasteFrame::on_slicing_finished(const std::string &gcode_path)
++{
++    AppConfig *cfg = wxGetApp().app_config;
++    // Off switch for users who do not want the window: app config "iqt_zero_waste_auto" = "false".
++    if (cfg && cfg->get("iqt_zero_waste_auto") == "false") return;
++    if (gcode_path.empty()) return;
++
++    // Bambu Studio keeps native (ANSI on Windows) paths; IPE expects UTF-8.
++    const std::string utf8 = boost::nowide::narrow(boost::filesystem::path(gcode_path).wstring());
++
++    iqt::ipe::PostProcessOptions opt;
++    opt.open_report = false;
++    if (cfg) {
++        const std::string price = cfg->get("iqt_zero_waste_price_per_kg");
++        if (!price.empty()) opt.summary.fallback_cost_per_kg = std::atof(price.c_str());
++        const std::string factor = cfg->get("iqt_zero_waste_tower_factor");
++        if (!factor.empty()) opt.plan.tower_purge_factor = std::atof(factor.c_str());
++    }
++
++    // The analysis reads the whole G-code; keep the UI responsive.
++    std::thread([utf8, opt]() {
++        iqt::ipe::PostProcessResult r = iqt::ipe::run_postprocess(utf8, opt);
++        wxGetApp().CallAfter([r]() {
++            IQTZeroWasteFrame *f = instance(true);
++            if (!f) return;
++            if (r.ok) f->show_report(r.report_path);
++            else {
++                BOOST_LOG_TRIVIAL(warning) << "IQT Zero Waste: " << r.error;
++                f->show_message(_L("IQT Zero Waste: the G-code could not be analysed.") + " " + wxString::FromUTF8(r.error.c_str()));
++            }
++            f->Show();
++        });
++    }).detach();
++}
++
++}} // namespace Slic3r::GUI
+diff --git a/src/slic3r/GUI/IQTZeroWaste.hpp b/src/slic3r/GUI/IQTZeroWaste.hpp
+new file mode 100644
+index 0000000..f98b1a4
+--- /dev/null
++++ b/src/slic3r/GUI/IQTZeroWaste.hpp
+@@ -0,0 +1,42 @@
++// IQT Zero Waste – panel inside Bambu Studio (fork)
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#ifndef slic3r_GUI_IQTZeroWaste_hpp_
++#define slic3r_GUI_IQTZeroWaste_hpp_
++
++#include "GUI_Utils.hpp"
++
++#include <string>
++
++class wxWebView;
++class wxStaticText;
++
++namespace Slic3r { namespace GUI {
++
++// A window inside Bambu Studio that shows the IQT Zero Waste report of the last slicing:
++// waste breakdown, the three saving modes and the safety check. The analysis itself is the
++// IQT Processing Engine (src/iqt_ipe), which only reads the sliced G-code.
++class IQTZeroWasteFrame : public DPIFrame
++{
++public:
++    // Called by Plater after every successful slicing (G-code path in the native encoding).
++    static void on_slicing_finished(const std::string &gcode_path);
++    // Menu: Help > IQT Zero Waste.
++    static void show_window();
++
++protected:
++    void on_dpi_changed(const wxRect &suggested_rect) override;
++
++private:
++    explicit IQTZeroWasteFrame(wxWindow *parent);
++    static IQTZeroWasteFrame *instance(bool create);
++    void show_report(const std::string &report_path_utf8);
++    void show_message(const wxString &msg);
++
++    wxWebView    *m_web    = nullptr;
++    wxStaticText *m_status = nullptr;
++    std::string   m_last_report;
++};
++
++}} // namespace Slic3r::GUI
++
++#endif
+diff --git a/src/slic3r/GUI/MainFrame.cpp b/src/slic3r/GUI/MainFrame.cpp
+index 748e873..3c7851e 100644
+--- a/src/slic3r/GUI/MainFrame.cpp
++++ b/src/slic3r/GUI/MainFrame.cpp
+@@ -1,4 +1,5 @@
+ #include "MainFrame.hpp"
++#include "IQTZeroWaste.hpp"
+ #include "GLToolbar.hpp"
+ #include <wx/panel.h>
+ #include <wx/notebook.h>
+@@ -1346,7 +1347,7 @@ void MainFrame::update_title()
+         m_topbar->SetTitle(title);
+     // Also reflect the "*" in the window/taskbar title, which set_project_name builds
+     // as "<name> - BambuStudio".
+-    SetTitle(title + " - BambuStudio");
++    SetTitle(title + " - BambuStudio + IQT Zero Waste");
+ #else
+     SetTitle(title);
+ #ifdef __APPLE__
+@@ -3038,6 +3039,10 @@ static wxMenu* generate_help_menu()
+     // Show Beginner's Tutorial
+     append_menu_item(helpMenu, wxID_ANY, _L("Setup Wizard"), _L("Setup Wizard"), [](wxCommandEvent &) {wxGetApp().ShowUserGuide();});
+ 
++    // IQT Zero Waste
++    append_menu_item(helpMenu, wxID_ANY, "IQT Zero Waste", _L("Filament waste analysis of the last slicing"),
++                     [](wxCommandEvent &) { IQTZeroWasteFrame::show_window(); });
++
+     helpMenu->AppendSeparator();
+     // Open Config Folder
+     append_menu_item(helpMenu, wxID_ANY, _L("Show Configuration Folder"), _L("Show Configuration Folder"),
+diff --git a/src/slic3r/GUI/Plater.cpp b/src/slic3r/GUI/Plater.cpp
+index 3e15b12..8e5e91e 100644
+--- a/src/slic3r/GUI/Plater.cpp
++++ b/src/slic3r/GUI/Plater.cpp
+@@ -1,4 +1,5 @@
+ #include "Plater.hpp"
++#include "IQTZeroWaste.hpp"
+ #include "libslic3r/PerfTrace.hpp"
+ #include "DeviceCore/DevNozzleRack.h"
+ #include "slic3r/GUI/DeviceCore/DevExtruderSystem.h"
+@@ -17840,6 +17841,12 @@ void Plater::priv::on_process_completed(SlicingProcessCompletedEvent &evt)
+         if (exporting_status == ExportingStatus::EXPORTING_TO_LOCAL && !has_error)
+             notification_manager->push_exporting_finished_notification(last_output_path, last_output_dir_path, false);
+ 
++        // IQT Zero Waste: analyse the freshly sliced plate (read-only) and show the panel.
++        if (!has_error && !evt.cancelled() && evt.success()) {
++            if (PartPlate *iqt_plate = partplate_list.get_curr_plate())
++                IQTZeroWasteFrame::on_slicing_finished(iqt_plate->get_tmp_gcode_path());
++        }
++
+         // Show tutorial popup after successful slicing (if Helio is enabled and tutorial is active)
+         if (!has_error && !evt.cancelled() && evt.success() && is_finished) {
+             if (wxGetApp().app_config->get("helio_enable") == "true" &&

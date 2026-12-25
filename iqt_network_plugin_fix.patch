@@ -1,0 +1,1023 @@
+diff --git a/resources/images/splash_logo.svg b/resources/images/splash_logo.svg
+index b8781be..1edc834 100644
+--- a/resources/images/splash_logo.svg
++++ b/resources/images/splash_logo.svg
+@@ -1,6 +1,70 @@
+-<svg width="94" height="122" viewBox="0 0 94 122" fill="none" xmlns="http://www.w3.org/2000/svg">
+-<path d="M50.3856 45.5508V122H94V62.6627L50.3856 45.5508Z" fill="#00AE42"/>
+-<path d="M50.3856 0V38.2419L94 55.3884V0H50.3856Z" fill="#00AE42"/>
+-<path d="M0 76.4838V0H43.6143V59.3373L0 76.4838Z" fill="#00AE42"/>
+-<path d="M0 122V83.7927L43.6143 66.6462V122H0Z" fill="#00AE42"/>
++<svg xmlns="http://www.w3.org/2000/svg" width="1320.000000" height="1200.000000" viewBox="0 0 1320.000000 1200.000000">
++<g transform="translate(0.000000,1200.000000) scale(0.100000,-0.100000)"
++fill="#1F8A4C" stroke="none">
++<path d="M6210 11010 c-789 -5 -1663 -13 -1942 -19 l-506 -9 -27 -14 c-15 -8
++-262 -248 -549 -534 -287 -285 -670 -663 -851 -839 -331 -323 -879 -862 -1318
++-1297 -131 -130 -293 -289 -360 -355 -67 -65 -148 -146 -179 -180 l-58 -62 0
++-24 0 -24 143 -138 c78 -76 338 -332 577 -569 239 -237 698 -690 1020 -1006
++322 -316 793 -781 1048 -1035 254 -253 470 -463 480 -467 9 -4 979 -7 2155 -7
++l2137 -1 0 18 0 18 -146 149 c-81 83 -203 211 -273 285 -69 74 -220 230 -336
++345 -115 116 -249 253 -298 305 -49 52 -98 100 -111 107 l-22 11 -949 3 -950
++3 -20 9 c-11 5 -29 19 -40 31 -10 11 -96 100 -190 196 -93 96 -258 267 -365
++380 -107 113 -264 277 -350 365 -160 165 -229 237 -586 610 -410 430 -477 500
++-492 524 l-16 23 186 182 c875 854 1298 1268 1456 1423 l185 183 31 5 c17 3
++524 7 1126 8 l1096 2 29 -19 c32 -20 443 -429 560 -556 37 -41 206 -216 374
++-388 168 -173 308 -317 311 -322 6 -9 305 -320 512 -534 l138 -141 0 -25 0
++-25 -58 -56 c-31 -30 -120 -113 -197 -184 -77 -71 -230 -217 -340 -325 -110
++-107 -296 -286 -412 -398 l-212 -203 -443 1 -443 2 -12 10 c-7 6 -13 14 -13
++18 0 7 193 199 802 800 l218 214 0 17 c0 21 -58 85 -340 374 -119 121 -326
++334 -460 473 -253 263 -295 302 -325 302 -10 0 -43 -21 -74 -47 -111 -93 -85
++-68 -869 -823 l-243 -234 3 -18 c3 -17 157 -175 1404 -1443 287 -291 577 -588
++645 -660 68 -71 196 -202 284 -290 87 -88 182 -185 209 -215 27 -30 106 -116
++177 -190 70 -74 200 -214 290 -310 90 -96 212 -224 271 -285 59 -60 140 -146
++180 -190 40 -44 114 -122 163 -173 l91 -93 1269 0 c699 1 1278 1 1288 1 44 0
++30 16 -333 385 -124 127 -266 273 -315 325 -49 52 -193 203 -320 335 -127 132
++-268 278 -312 325 -130 136 -1076 1082 -1112 1112 l-33 28 4 17 3 18 293 3
++292 2 248 242 c136 134 387 380 557 548 171 168 397 390 503 493 l192 188 0
++19 0 19 -297 303 c-164 167 -354 359 -423 428 -69 69 -215 217 -325 330 -110
++113 -369 376 -575 585 l-374 380 -1050 3 -1049 2 -14 11 c-7 6 -13 15 -13 19
++0 10 41 57 168 195 50 55 130 143 176 195 46 52 122 131 168 175 501 474 622
++597 615 618 l-4 12 -69 6 c-153 14 -717 17 -2084 9z"/>
++<path d="M1690 3030 c-147 -36 -194 -61 -291 -160 -70 -71 -96 -116 -129 -222
++l-20 -67 3 -398 3 -398 13 -45 c54 -191 184 -312 376 -351 l60 -12 455 -6
++c250 -3 459 -3 463 0 15 11 -6 40 -67 88 -33 26 -104 88 -157 137 -96 90 -202
++183 -223 196 -6 4 -71 8 -144 8 l-133 0 -27 14 c-34 18 -65 51 -86 93 l-16 32
++0 259 0 260 18 38 c29 65 53 94 93 115 l38 19 464 0 464 0 44 -19 c58 -26 98
++-69 110 -117 4 -22 9 -160 9 -307 l0 -268 -10 -20 -11 -19 -22 0 -22 0 -80 74
++-80 75 -305 3 c-168 2 -310 -1 -317 -5 -17 -12 -5 -35 33 -61 18 -12 73 -59
++122 -104 49 -45 134 -119 189 -164 200 -165 438 -364 516 -433 43 -38 97 -86
++119 -105 l41 -35 304 0 305 0 5 8 c8 13 -16 52 -42 68 -13 8 -90 75 -171 149
++-81 74 -162 146 -180 159 -19 13 -36 33 -40 44 l-6 19 40 42 c48 50 68 88 93
++177 l19 69 0 377 0 378 -18 60 c-10 33 -25 71 -33 85 -85 153 -164 218 -305
++254 l-59 15 -685 4 -685 5 -35 -8z"/>
++<path d="M520 3013 c-14 -3 -29 -8 -34 -13 l-8 -8 -3 -798 -4 -798 9 -16 9
++-16 229 -3 230 -2 14 15 15 14 6 138 c4 75 7 435 7 800 l0 663 -16 15 -15 16
++-207 -1 c-114 -1 -218 -4 -232 -6z"/>
++<path d="M3680 3007 l-25 -13 -1 -173 -2 -173 19 -19 19 -19 318 0 319 0 16
++-17 16 -18 2 -604 3 -604 14 -13 13 -14 234 0 234 0 10 18 10 18 1 604 1 605
++12 12 12 12 332 3 332 3 16 16 16 16 6 169 6 170 -17 17 -17 17 -937 0 -937 0
++-25 -13z"/>
++<path d="M10290 3000 l-20 -20 2 -828 3 -827 221 -3 221 -2 18 20 c23 25 41
++25 90 0 l39 -20 413 0 414 0 36 15 c19 8 43 15 52 15 9 0 48 15 86 34 l70 33
++47 51 c56 59 75 101 94 202 l13 75 1 243 0 243 -25 76 c-31 91 -69 147 -136
++198 l-50 38 -85 28 -85 29 -397 0 -397 0 -45 -21 c-25 -11 -55 -30 -67 -41
++l-22 -21 -15 6 -16 6 0 234 0 233 -12 12 -12 12 -208 0 -208 0 -20 -20z m1233
++-794 c18 -7 43 -26 57 -41 l25 -27 -1 -174 0 -174 -21 -28 c-11 -15 -34 -35
++-51 -45 l-30 -18 -365 -5 -366 -5 -10 20 -11 19 -4 189 -5 188 12 35 12 34 34
++23 34 23 329 0 329 0 32 -14z"/>
++<path d="M6522 2998 l-12 -12 0 -827 0 -828 10 -6 c5 -3 364 -6 797 -5 l788 0
++12 13 11 12 4 190 c1 105 -1 196 -5 203 l-8 12 -535 0 -535 0 -20 10 -19 11 0
++609 0 609 -19 11 -20 10 -218 0 -219 0 -12 -12z"/>
++<path d="M8410 2578 l-10 -23 7 -140 8 -140 75 -7 c41 -4 272 -4 512 -1 l437
++6 44 -17 c25 -9 52 -25 61 -35 l17 -19 -3 -58 -3 -59 -28 -3 -29 -3 -17 15
++-16 15 -440 1 -440 2 -54 -22 c-94 -37 -143 -80 -186 -162 l-25 -47 0 -161 0
++-161 25 -54 c14 -29 44 -71 66 -93 l39 -40 68 -29 67 -28 455 3 454 4 38 21
++37 22 23 -23 24 -22 186 0 187 0 14 14 14 14 7 389 c7 420 5 488 -16 575 l-13
++57 -40 56 -40 56 -55 36 -54 37 -96 23 -95 23 -598 0 -597 0 -10 -22z m1131
++-757 l19 -23 0 -58 c0 -73 -5 -87 -41 -105 l-28 -15 -327 0 -327 0 -33 36 -34
++35 0 33 0 33 23 34 23 34 34 12 35 12 318 -2 319 -2 19 -24z"/>
++</g>
+ </svg>
+diff --git a/src/iqt_ipe/CMakeLists.txt b/src/iqt_ipe/CMakeLists.txt
+index 88ee9f7..ebeaabc 100644
+--- a/src/iqt_ipe/CMakeLists.txt
++++ b/src/iqt_ipe/CMakeLists.txt
+@@ -18,7 +18,7 @@ add_library(iqt_ipe STATIC
+     src/PostProcess.cpp)
+ target_include_directories(iqt_ipe PUBLIC include)
+ target_compile_features(iqt_ipe PUBLIC cxx_std_17)
+-target_compile_definitions(iqt_ipe PRIVATE IQT_VERSION="0.7.0-studio")
++target_compile_definitions(iqt_ipe PRIVATE IQT_VERSION="1.03.8-studio")
+ target_link_libraries(iqt_ipe PUBLIC miniz)
+ if (MSVC)
+     target_compile_options(iqt_ipe PRIVATE /utf-8)
+diff --git a/src/iqt_ipe/include/iqt/ipe/Util.hpp b/src/iqt_ipe/include/iqt/ipe/Util.hpp
+index 57e5c78..f86a3f8 100644
+--- a/src/iqt_ipe/include/iqt/ipe/Util.hpp
++++ b/src/iqt_ipe/include/iqt/ipe/Util.hpp
+@@ -23,15 +23,38 @@ inline bool starts_with(std::string_view s, std::string_view p)
+     return s.size() >= p.size() && s.compare(0, p.size(), p) == 0;
+ }
+ 
++// Locale-independent decimal parse. IMPORTANT: G-code always uses '.' as the decimal
++// separator, but std::strtod honours the global C locale (LC_NUMERIC). Bambu Studio sets
++// the user's locale at startup, so on e.g. a Czech or German system strtod reads ',' as the
++// decimal point and parses ".512" as 0 - which silently zeroed out all model extrusion in the
++// waste analysis (model showed 0 g, everything looked like waste). We therefore parse the
++// number ourselves, always with '.' as the decimal point, never touching the C locale.
+ inline double to_double(std::string_view s, double fallback)
+ {
+     s = trim(s);
+     if (s.empty()) return fallback;
+-    std::string tmp(s);                    // strtod for portability (from_chars<double> is missing on older Apple clang)
+-    char *end = nullptr;
+-    double v = std::strtod(tmp.c_str(), &end);
+-    if (end == tmp.c_str()) return fallback;
+-    return v;
++    const char *p = s.data();
++    const char *end = p + s.size();
++    bool neg = false;
++    if (p < end && (*p == '+' || *p == '-')) { neg = (*p == '-'); ++p; }
++    bool any = false;
++    double val = 0.0;
++    while (p < end && *p >= '0' && *p <= '9') { val = val * 10.0 + (*p - '0'); ++p; any = true; }
++    if (p < end && *p == '.') {
++        ++p;
++        double scale = 0.1;
++        while (p < end && *p >= '0' && *p <= '9') { val += (*p - '0') * scale; scale *= 0.1; ++p; any = true; }
++    }
++    if (!any) return fallback;
++    if (p < end && (*p == 'e' || *p == 'E')) {
++        ++p;
++        bool eneg = false;
++        if (p < end && (*p == '+' || *p == '-')) { eneg = (*p == '-'); ++p; }
++        int exp = 0; bool eany = false;
++        while (p < end && *p >= '0' && *p <= '9') { exp = exp * 10 + (*p - '0'); ++p; eany = true; }
++        if (eany) val *= std::pow(10.0, eneg ? -exp : exp);
++    }
++    return neg ? -val : val;
+ }
+ 
+ // Splits Bambu Studio list values: strings use ';', numbers use ','.
+diff --git a/src/iqt_ipe/src/HtmlReport.cpp b/src/iqt_ipe/src/HtmlReport.cpp
+index a2395bc..57f8fc9 100644
+--- a/src/iqt_ipe/src/HtmlReport.cpp
++++ b/src/iqt_ipe/src/HtmlReport.cpp
+@@ -70,6 +70,19 @@ double density(const Analysis &a)
+     return 0;
+ }
+ 
++std::string num2(double v) { char b[48]; std::snprintf(b, sizeof b, "%.2f", v); return b; }
++
++// Locale-independent decimal (always '.'): required for HTML <input type=number> value
++// attributes and for numbers embedded in JavaScript. Under a comma-decimal locale (cs_CZ)
++// snprintf writes "15,90", which an HTML number input rejects (shows empty) and which JS
++// parses as the comma operator. So force a dot here.
++std::string numdot(double v)
++{
++    char b[48]; std::snprintf(b, sizeof b, "%.2f", v);
++    for (char &c : b) if (c == ',') c = '.';
++    return b;
++}
++
+ void plan_card(std::ostringstream &o, const Plan &p, double dens, const char *icon, const char *desc)
+ {
+     const bool ok = p.feasible;
+@@ -111,6 +124,26 @@ std::string to_html(const FullReport &r)
+     const Analysis &a = r.analysis;
+     const WasteSummary &s = r.summary;
+     const double dens = density(a);
++
++    // grams (fall back to 0 when density unknown)
++    auto g_of = [&](double mm3) { return dens > 0 ? mm3 * dens / 1000.0 : 0.0; };
++    const double mod_g = g_of(s.useful.mm3);
++    const double was_g = g_of(s.waste.mm3);
++    const double tot_g = g_of(s.total.mm3);
++
++    // best feasible saving across the three modes (for the Zero-Waste tip + economics)
++    double sav_mm3 = 0;
++    for (const Plan *p : {&r.tower_plan, &r.infill_plan, &r.object_plan})
++        if (p->feasible && p->est_saved_mm3 && *p->est_saved_mm3 > sav_mm3) sav_mm3 = *p->est_saved_mm3;
++    const double sav_g = g_of(sav_mm3);
++
++    // default price per kg: derive from slicer cost when available, else a sensible default
++    double def_kg = 600.0;
++    if (s.total.cost && tot_g > 0) def_kg = *s.total.cost / tot_g * 1000.0;
++
++    const double model_share = s.total.mm3 > 0 ? s.useful.mm3 / s.total.mm3 : 0;
++    const double waste_share = s.total.mm3 > 0 ? s.waste.mm3 / s.total.mm3 : 0;
++
+     std::ostringstream o;
+     o << R"(<!DOCTYPE html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>IQT Zero Waste – report</title><style>
+@@ -129,12 +162,53 @@ main{max-width:1060px;margin:0 auto;padding:28px 20px 60px}h1{font-size:26px;mar
+ .blocker{background:var(--line);border-radius:8px;padding:8px 10px;margin:10px 0 0}ul{padding-left:20px;margin:6px 0}code{font-size:13px;background:var(--line);padding:1px 6px;border-radius:6px}
+ table{width:100%;border-collapse:collapse;font-size:14px}td,th{border-top:1px solid var(--line);padding:6px 4px;text-align:left;vertical-align:top}th{color:var(--muted);font-weight:500}
+ .reason{font-size:12px;color:var(--muted)}details{margin-top:12px}summary{cursor:pointer;color:var(--muted)}.check{padding:6px 0;border-top:1px solid var(--line)}footer{margin-top:40px;font-size:12px;color:var(--muted)}
++.tabs{display:flex;gap:8px;margin:22px 0 4px;border-bottom:2px solid var(--line)}
++.tabbtn{appearance:none;border:none;background:none;font:inherit;font-weight:600;color:var(--muted);padding:10px 16px;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px}
++.tabbtn.active{color:var(--green);border-bottom-color:var(--green)}
++.tip{display:flex;gap:12px;align-items:flex-start;background:var(--green-bg);border:1px solid var(--green);border-radius:14px;padding:14px 16px;margin-top:20px}
++.tip .i{font-size:22px}.tip b{color:var(--green)}
++.mw{display:flex;height:30px;border-radius:9px;overflow:hidden;margin:8px 0;font-size:12px;color:#fff;font-weight:600}
++.mw span{display:flex;align-items:center;justify-content:center;white-space:nowrap}.mw .m{background:var(--model)}.mw .w{background:var(--chute)}
++.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
++.field{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}.field label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
++.field input{width:100%;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
++.result{background:var(--green-bg);border:1px solid var(--green);border-radius:14px;padding:18px;margin-top:14px}
++.result .price{font-size:34px;font-weight:800;color:var(--green)}.outrow{display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line)}
+ </style></head><body><main>)";
+ 
+     o << "<div class='top'><div><div class='brand'>IQT Zero Waste</div><h1>Analýza vícebarevného tisku</h1><div class='muted'>"
+       << h(a.printer_model.empty() ? "tiskárna neznámá" : a.printer_model) << " · " << h(a.generator) << " · " << a.layers
+       << " vrstev</div></div><div class='muted'>" << h(r.created) << "</div></div>";
+ 
++    // ---- tab nav ----
++    o << "<div class='tabs'>"
++         "<button class='tabbtn active' id='t1' onclick=\"iqtTab('odpad')\">📊 Odpad</button>"
++         "<button class='tabbtn' id='t2' onclick=\"iqtTab('ekonomika')\">💰 Ekonomika</button>"
++         "</div>";
++
++    // ================= TAB 1: ODPAD =================
++    o << "<div id='tab-odpad'>";
++
++    // model vs waste quick bar
++    o << "<div class='card'><h3 style='margin-bottom:4px'>Model × bobky</h3><div class='mw'>";
++    if (model_share > 0) o << "<span class='m' style='width:" << model_share * 100 << "%'>" << (model_share > 0.08 ? "Model " + pct(model_share) : "") << "</span>";
++    if (waste_share > 0) o << "<span class='w' style='width:" << waste_share * 100 << "%'>" << (waste_share > 0.08 ? "Bobky " + pct(waste_share) : "") << "</span>";
++    o << "</div><div class='muted'>Model " << grams(s.useful) << " · bobky " << grams(s.waste) << " · celkem " << grams(s.total) << "</div></div>";
++
++    // Zero-Waste tip — shown when there is a concrete saving estimate, or simply when waste is high
++    const bool any_mode = r.tower_plan.feasible || r.infill_plan.feasible || r.object_plan.feasible;
++    if (sav_mm3 > 0) {
++        char tipcost[64] = "";
++        if (dens > 0) std::snprintf(tipcost, sizeof tipcost, " (~%.0f Kč)", sav_g / 1000.0 * def_kg);
++        o << "<div class='tip'><span class='i'>💡</span><div><b>Zero-Waste rada</b> — většina odpadu jsou bobky z výměn barev. "
++          << "Když zapneš úsporný režim (viz níže), můžeš ušetřit až <b>" << grams_mm3(sav_mm3, dens) << tipcost
++          << "</b> na tomhle tisku. Nejvíc ušetříš tiskem po objektech nebo proplachem do výplně.</div></div>";
++    } else if (waste_share >= 0.3 && any_mode) {
++        o << "<div class='tip'><span class='i'>💡</span><div><b>Zero-Waste rada</b> — odpad je <b>" << pct(waste_share)
++          << "</b> z materiálu (" << grams(s.waste) << " bobků). Většina padne na výměny barev. "
++          << "Zapni doporučený úsporný režim níže (např. menší čisticí věž nebo proplach do výplně) a většinu bobků ušetříš.</div></div>";
++    }
++
+     // KPI tiles
+     o << "<div class='tiles'>";
+     o << "<div class='tile'><div class='l'>Celkem vytlačeno</div><div class='v'>" << grams(s.total) << "</div></div>";
+@@ -144,8 +218,11 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{border-top:1px so
+     o << "</div><div class='tile'><div class='l'>Výměny filamentu</div><div class='v'>" << s.changes << "</div><div class='l'>průměrný proplach "
+       << grams_mm3(s.avg_flush_mm3, dens) << "</div></div>";
+     if (s.waste.cost) {
+-        char b[48]; std::snprintf(b, sizeof b, "%.2f", *s.waste.cost);
+-        o << "<div class='tile'><div class='l'>Cena odpadu</div><div class='v'>" << b << "</div><div class='l'>v měně z nastavení filamentu</div></div>";
++        o << "<div class='tile'><div class='l'>Cena odpadu</div><div class='v'>" << num2(*s.waste.cost) << "</div><div class='l'>v měně z nastavení filamentu</div></div>";
++    }
++    if (s.useful.cost && s.total.cost) {
++        o << "<div class='tile'><div class='l'>Náklady: bez bobků × s bobkama</div><div class='v'>" << num2(*s.useful.cost) << " × " << num2(*s.total.cost)
++          << "</div><div class='l'>jen model × model + odpad (měna z nastavení)</div></div>";
+     }
+     o << "</div>";
+ 
+@@ -198,8 +275,71 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{border-top:1px so
+     for (const auto &n : a.notes) o << "<div class='check'><span class='badge neutral'>info</span> " << h(n) << "</div>";
+     o << "</div>";
+ 
++    o << "</div>";   // end tab-odpad
++
++    // ================= TAB 2: EKONOMIKA =================
++    o << "<div id='tab-ekonomika' style='display:none'>";
++    o << "<h2>Kolik si vzít za tisk</h2>";
++    o << "<p class='muted'>Zadej ceny a program spočítá doporučenou cenu. Hmotnosti jsou z tohoto tisku"
++      << (dens > 0 ? "." : " – ale filament nemá v nastavení hustotu, tak zadej gramy ručně.") << "</p>";
++    o << "<div class='calc'>"
++         "<div class='field'><label>Cena filamentu [Kč/kg]</label><input id='kg' type='number' min='0' step='10' value='" << numdot(def_kg) << "'></div>"
++         "<div class='field'><label>Hmotnost modelu [g]</label><input id='mg' type='number' min='0' step='1' value='" << numdot(mod_g) << "'></div>"
++         "<div class='field'><label>Hmotnost bobků [g]</label><input id='wg' type='number' min='0' step='1' value='" << numdot(was_g) << "'></div>"
++         "<div class='field'><label>Poplatek za údržbu [Kč]</label><input id='fee' type='number' min='0' step='1' value='20'></div>"
++         "<div class='field'><label>Marže [%]</label><input id='mar' type='number' min='0' step='5' value='50'></div>"
++         "</div>";
++    o << "<div class='result'>"
++         "<div class='l muted'>Doporučená cena za tisk</div><div class='price'><span id='rPrice'>–</span> Kč</div>"
++         "<div class='outrow'><span>Materiál – model</span><b><span id='rMod'>–</span> Kč</b></div>"
++         "<div class='outrow'><span>Materiál – bobky (odpad)</span><b><span id='rWas'>–</span> Kč</b></div>"
++         "<div class='outrow'><span>Materiál celkem</span><b><span id='rTot'>–</span> Kč</b></div>"
++         "<div class='outrow'><span>+ údržba</span><b><span id='rFee'>–</span> Kč</b></div>"
++         "<div class='outrow'><span>+ marže</span><b><span id='rMar'>–</span> Kč</b></div>"
++         "</div>";
++    o << "<div class='tip' style='margin-top:16px'><span class='i'>🟢</span><div><b>Peníze v bobkách:</b> "
++         "z ceny tisku padne <b><span id='rSaveWaste'>–</span> Kč</b> jen na bobky (odpad z výměn barev). "
++         "Když zapneš úsporný režim (viz záložka Odpad), většinu z těch <span id='rSaveWaste2'>–</span> Kč ušetříš.</div></div>";
++    o << "</div>";   // end tab-ekonomika
++
+     o << "<footer>IQT Zero Waste " << h(r.version) << " · IQT Processing Engine · jen čte G-code, nic nemění · AGPL-3.0 · "
+-      << "není produktem Bambu Lab<br>Zdroj: " << h(a.source) << "</footer></main></body></html>\n";
++      << "není produktem Bambu Lab<br>Zdroj: " << h(a.source) << "</footer>";
++
++    // ---- script: tabs + pricing calculator ----
++    o << "<script>var IQT_SAVE_G=" << numdot(sav_g) << ";</script>";
++    o << R"JS(<script>
++function iqtTab(name){
++  var o=document.getElementById('tab-odpad'), e=document.getElementById('tab-ekonomika');
++  var ok=name==='odpad';
++  o.style.display=ok?'':'none'; e.style.display=ok?'none':'';
++  document.getElementById('t1').classList.toggle('active',ok);
++  document.getElementById('t2').classList.toggle('active',!ok);
++}
++function iqtFmt(v){ if(!isFinite(v)) return '0'; return (Math.round(v*100)/100).toLocaleString('cs-CZ'); }
++function iqtCalc(){
++  var kg=parseFloat(document.getElementById('kg').value)||0;
++  var mg=parseFloat(document.getElementById('mg').value)||0;
++  var wg=parseFloat(document.getElementById('wg').value)||0;
++  var fee=parseFloat(document.getElementById('fee').value)||0;
++  var mar=parseFloat(document.getElementById('mar').value)||0;
++  var cMod=mg/1000*kg, cWas=wg/1000*kg, cTot=cMod+cWas;
++  var withFee=cTot+fee;
++  var marAmt=withFee*mar/100;
++  var price=withFee+marAmt;
++  document.getElementById('rMod').textContent=iqtFmt(cMod);
++  document.getElementById('rWas').textContent=iqtFmt(cWas);
++  document.getElementById('rTot').textContent=iqtFmt(cTot);
++  document.getElementById('rFee').textContent=iqtFmt(fee);
++  document.getElementById('rMar').textContent=iqtFmt(marAmt);
++  document.getElementById('rPrice').textContent=iqtFmt(price);
++  document.getElementById('rSaveWaste').textContent=iqtFmt(cWas);
++  var w2=document.getElementById('rSaveWaste2'); if(w2) w2.textContent=iqtFmt(cWas);
++}
++['kg','mg','wg','fee','mar'].forEach(function(id){var el=document.getElementById(id); if(el) el.addEventListener('input',iqtCalc);});
++iqtCalc();
++</script>)JS";
++
++    o << "</main></body></html>\n";
+     return o.str();
+ }
+ 
+diff --git a/src/slic3r/GUI/GUI_App.cpp b/src/slic3r/GUI/GUI_App.cpp
+index 6eba11e..535a509 100644
+--- a/src/slic3r/GUI/GUI_App.cpp
++++ b/src/slic3r/GUI/GUI_App.cpp
+@@ -327,7 +327,7 @@ public:
+ 
+         // init constant texts and scale fonts
+         m_constant_text.init(Label::Body_16);
+-        scale_font(m_constant_text.title_font, 2.0f);
++        scale_font(m_constant_text.title_font, 1.3f);
+         scale_font(m_constant_text.version_font, 1.2f);
+ 
+         // this font will be used for the action string
+@@ -384,7 +384,7 @@ public:
+         int version_width = memDc.GetTextExtent(m_constant_text.version).GetWidth();
+         int split_width = (width + title_width - version_width) / 2;
+         wxRect title_rect(wxPoint(0, top_margin), wxPoint(split_width - text_padding, top_margin + title_height));
+-        memDc.SetTextForeground(StateColor::darkModeColorFor(wxColour(38, 46, 48)));
++        memDc.SetTextForeground(StateColor::darkModeColorFor(wxColour(31, 138, 76))); // IQT green
+         memDc.SetFont(m_constant_text.title_font);
+         memDc.DrawLabel(m_constant_text.title, title_rect, wxALIGN_RIGHT | wxALIGN_BOTTOM);
+         //BBS align bottom of title and version text
+@@ -394,7 +394,7 @@ public:
+         memDc.DrawLabel(m_constant_text.version, version_rect, wxALIGN_LEFT | wxALIGN_BOTTOM);
+ 
+ #if BBL_INTERNAL_TESTING
+-        wxString versionText = BBL_INTERNAL_TESTING == 1 ? _L("Internal Version") : _L("Beta Version");
++        wxString versionText = "";  // IQT: hide the internal/beta label on the splash
+         wxSize text_rect = memDc.GetTextExtent(versionText);
+         int start_x = (title_rect.GetLeft() + version_rect.GetRight()) / 2 - text_rect.GetWidth();
+         int start_y = version_rect.GetBottom() + 10;
+@@ -498,7 +498,7 @@ private:
+         void init(wxFont init_font)
+         {
+             // title
+-            title = wxGetApp().is_editor() ? SLIC3R_APP_FULL_NAME : GCODEVIEWER_APP_NAME;
++            title = wxGetApp().is_editor() ? wxString::FromUTF8("IQT Zero Waste Studio +") : GCODEVIEWER_APP_NAME;
+ 
+             // dynamically get the version to display
+             version = _L("V") + " " + GUI_App::format_display_version();
+@@ -666,7 +666,7 @@ private:
+         void init(wxFont init_font)
+         {
+             // title
+-            title = wxGetApp().is_editor() ? SLIC3R_APP_FULL_NAME : GCODEVIEWER_APP_NAME;
++            title = wxGetApp().is_editor() ? wxString::FromUTF8("IQT Zero Waste Studio +") : GCODEVIEWER_APP_NAME;
+ 
+             // dynamically get the version to display
+             auto version_text = GUI_App::format_display_version();
+@@ -1516,7 +1516,11 @@ void GUI_App::post_init()
+         }
+     }*/
+ 
+-    if (m_networking_need_update) {
++    // IQT Zero Waste: never auto-download/update the network plugin at startup. On restricted
++    // networks (e.g. a school) the download always fails and pops a confusing "failed to
++    // download plugin" dialog. The plugin is shipped locally in data_dir\plugins, so we just
++    // use what is there. (m_networking_need_update is left as-is so other checks behave normally.)
++    if (false && m_networking_need_update) {
+         //updating networking
+         int ret = updating_bambu_networking();
+         if (!ret) {
+@@ -2213,10 +2217,14 @@ void GUI_App::remove_old_networking_plugins()
+     }
+ }
+ 
++// IQT Zero Waste: forward declaration — the definition lives just before on_init_network,
++// but these functions earlier in the file use it, so it must be declared first.
++static void iqt_app_diag(const std::string &msg);
++
+ int GUI_App::updating_bambu_networking()
+ {
+-    DownloadProgressDialog dlg(_L("Downloading Bambu Network Plug-in"));
+-    dlg.ShowModal();
++    // IQT Zero Waste: never download/update the plugin (it is present locally). See ShowDownNetPluginDlg.
++    iqt_app_diag("updating_bambu_networking: suppressed (plugin is local)");
+     return 0;
+ }
+ 
+@@ -2239,7 +2247,13 @@ bool GUI_App::check_networking_version()
+ bool GUI_App::is_compatibility_version()
+ {
+     BOOST_LOG_TRIVIAL(info) << boost::format("m_networking_compatible=%1%")%m_networking_compatible;
+-    return m_networking_compatible;
++    // IQT Zero Waste: the network plugin is shipped and loaded locally (see NetworkAgent
++    // LoadLibraryEx fix + iqt_netdiag log). On restricted networks (e.g. schools) the app
++    // cannot re-download the plugin, and its own "installed" flag is only set by that download,
++    // so the login panel keeps nagging "install network plugin" even though the plugin loads
++    // fine. We always report compatible so that banner never appears for a plugin that is
++    // actually present and working.
++    return true;
+ }
+ 
+ void GUI_App::cancel_networking_install()
+@@ -4096,25 +4110,50 @@ void GUI_App::copy_network_if_available()
+     return;
+ }
+ 
++// IQT Zero Waste: lightweight diagnostic logger, writes to the same iqt_netdiag.txt that
++// NetworkAgent uses, so the whole network-startup decision path is visible in one file.
++static void iqt_app_diag(const std::string &msg)
++{
++    try {
++        std::string path = (boost::filesystem::path(data_dir()) / "iqt_netdiag.txt").string();
++        std::ofstream f(path, std::ios::app);
++        f << msg << "\n";
++    } catch (...) {}
++}
++
+ bool GUI_App::on_init_network(bool try_backup)
+ {
++    iqt_app_diag(std::string("on_init_network: ENTER try_backup=") + (try_backup ? "1" : "0"));
+     int  load_agent_dll       = Slic3r::NetworkAgent::initialize_network_module(false, !app_config->get_bool("ignore_module_cert"));
++    iqt_app_diag(std::string("on_init_network: load_agent_dll=") + std::to_string(load_agent_dll));
+     bool create_network_agent = false;
+ __retry:
+     if (!load_agent_dll) {
+         BOOST_LOG_TRIVIAL(info) << "load dll ok";
+-        if (check_networking_version()) {
++        // IQT Zero Waste: the ORIGINAL check_networking_version() returns true only when the
++        // network plugin's reported version string matches the studio version in the first 8
++        // chars. A locally-shipped plugin often differs (e.g. an official plugin paired with our
++        // fork's version), so that check returns FALSE and the whole agent is torn down — which is
++        // exactly why the device/login panel kept nagging "install network plugin" and no printer
++        // could ever be added. The plugin itself loaded fine (load_agent_dll==0) and all its
++        // functions are bound, so we IGNORE the version-string match and create the agent anyway.
++        bool ver_ok = check_networking_version();
++        iqt_app_diag(std::string("on_init_network: check_networking_version returned ") + (ver_ok ? "true" : "false") + " (ignoring it, forcing agent since dll loaded)");
++        if (true) {
+             BOOST_LOG_TRIVIAL(info) << "compatibility version";
+             auto bambu_source = Slic3r::NetworkAgent::get_bambu_source_entry();
+-            if (!bambu_source) {
+-                BOOST_LOG_TRIVIAL(info) << "can not get bambu source module!";
+-                m_networking_compatible = false;
+-                if (app_config->get("installed_networking") == "1") {
+-                    m_networking_need_update = true;
+-                }
+-            }
+-            else
+-                create_network_agent = true;
++            // IQT Zero Waste: initialize_network_module already loaded bambu_networking.dll and
++            // bound all its functions (create_agent, start, connect_printer, ...). The agent that
++            // actually talks to the printer over LAN is built from THOSE functions. BambuSource.dll
++            // ("bambu_source") is only the cloud model-source plugin and is NOT needed to connect to
++            // or print on a LAN printer. On this setup get_bambu_source_entry intermittently reads
++            // the module handle as null and would (wrongly) tear the whole agent down, leaving the
++            // user unable to add or print to their printer from the PC. So we create the agent as
++            // long as the network module loaded; we never block it on the cloud source plugin.
++            (void)bambu_source;
++            iqt_app_diag(std::string("on_init_network: check_version OK, bambu_source=") + (bambu_source ? "set" : "null") + " -> FORCING create_network_agent=true");
++            m_networking_compatible = true;
++            create_network_agent = true;
+         } else {
+             if (try_backup) {
+                 int result = Slic3r::NetworkAgent::unload_network_module();
+@@ -4137,7 +4176,15 @@ __retry:
+     }
+ 
+     if (create_network_agent) {
++        iqt_app_diag("on_init_network: creating NetworkAgent (m_agent)");
+         BOOST_LOG_TRIVIAL(info) << boost::format("create network agent...");
++        // IQT Zero Waste: the network plugin loaded locally and the agent was created, so the
++        // plugin IS present. The login / device web panels read app_config "installed_networking"
++        // to decide whether to nag "network plugin not detected — click to download" (a download
++        // that fails on restricted networks like a school's). Bambu only sets this flag after its
++        // own downloader runs, so a manually-placed plugin never clears the nag. We set it here,
++        // only on a successful load (so no download is ever triggered), to stop the nag for good.
++        app_config->set_str("app", "installed_networking", "1");
+         //std::string data_dir = wxStandardPaths::Get().GetUserDataDir().ToUTF8().data();
+         std::string data_directory = data_dir();
+ 
+@@ -4191,6 +4238,7 @@ __retry:
+         }
+     }
+     else {
++        iqt_app_diag("on_init_network: create_network_agent=false -> unloading module (NO AGENT)");
+         int result = Slic3r::NetworkAgent::unload_network_module();
+         BOOST_LOG_TRIVIAL(info) << "unload_network_module, result = " << result;
+ 
+@@ -4201,6 +4249,7 @@ __retry:
+             m_user_manager = new Slic3r::UserManager();
+     }
+ 
++    iqt_app_diag(std::string("on_init_network: EXIT m_agent=") + (m_agent ? "SET (ok)" : "NULL (problem)"));
+     return true;
+ }
+ 
+@@ -4795,18 +4844,16 @@ void GUI_App::ShowUserGuide() {
+ 
+ void GUI_App::ShowDownNetPluginDlg(bool post_login)
+ {
+-    try {
+-        auto iter = std::find_if(dialogStack.begin(), dialogStack.end(), [](auto dialog) {
+-            return dynamic_cast<DownloadProgressDialog *>(dialog) != nullptr;
+-        });
+-        if (iter != dialogStack.end())
+-            return;
+-        DownloadProgressDialog dlg(_L("Downloading Bambu Network Plug-in"), post_login);
+-        dlg.ShowModal();
+-    } catch (std::exception &) {
+-        BOOST_LOG_TRIVIAL(warning) << current_exception_message();
+-        ;
++    // IQT Zero Waste: the network plug-in is shipped locally in data_dir\plugins and loaded at
++    // startup, so there is never anything to download. On restricted networks (e.g. a school) the
++    // download endpoint is blocked and this dialog only ever showed a confusing "failed to download
++    // plugin" error that blocked the user from connecting to their printer. We suppress the whole
++    // download flow. If a login still wanted to run after the (former) download, run it directly.
++    iqt_app_diag(std::string("ShowDownNetPluginDlg: suppressed (plugin is local); post_login=") + (post_login ? "1" : "0"));
++    if (post_login) {
++        CallAfter([this] { ShowUserLogin(true); });
+     }
++    return;
+ }
+ 
+ void GUI_App::ShowUserLogin(bool show)
+diff --git a/src/slic3r/GUI/IQTZeroWaste.cpp b/src/slic3r/GUI/IQTZeroWaste.cpp
+index 03e69a2..385517c 100644
+--- a/src/slic3r/GUI/IQTZeroWaste.cpp
++++ b/src/slic3r/GUI/IQTZeroWaste.cpp
+@@ -5,8 +5,15 @@
+ #include "I18N.hpp"
+ #include "GUI_App.hpp"
+ #include "MainFrame.hpp"
++#include "Notebook.hpp"
++#include "Tab.hpp"
++#include "Plater.hpp"
+ #include "Widgets/WebView.hpp"
++
+ #include "libslic3r/AppConfig.hpp"
++#include "libslic3r/Preset.hpp"
++#include "libslic3r/PresetBundle.hpp"
++#include "libslic3r/PrintConfig.hpp"
+ 
+ #include "iqt/ipe/PostProcess.hpp"
+ 
+@@ -16,48 +23,141 @@
+ 
+ #include <wx/sizer.h>
+ #include <wx/stattext.h>
++#include <wx/button.h>
+ #include <wx/webview.h>
+ 
+ #include <thread>
+ 
+ namespace Slic3r { namespace GUI {
+ 
+-static IQTZeroWasteFrame *s_frame = nullptr;
++static IQTZeroWastePanel *s_panel = nullptr;
++static Notebook          *s_nb    = nullptr;   // the tab bar that hosts the panel
+ 
+-IQTZeroWasteFrame *IQTZeroWasteFrame::instance(bool create)
+-{
+-    if (!s_frame && create && wxGetApp().mainframe)
+-        s_frame = new IQTZeroWasteFrame(wxGetApp().mainframe);
+-    return s_frame;
+-}
++static const wxColour COL_SEL(39, 183, 99);     // brand green #27B763
++static const wxColour COL_UNSEL(236, 238, 237);
++static const wxColour COL_SEL_TXT(255, 255, 255);
++static const wxColour COL_UNSEL_TXT(40, 40, 40);
+ 
+-IQTZeroWasteFrame::IQTZeroWasteFrame(wxWindow *parent)
+-    : DPIFrame(parent, wxID_ANY, "IQT Zero Waste", wxDefaultPosition, wxDefaultSize,
+-               wxDEFAULT_FRAME_STYLE | wxFRAME_FLOAT_ON_PARENT, "IQTZeroWaste")
++IQTZeroWastePanel::IQTZeroWastePanel(wxWindow *parent)
++    : wxPanel(parent, wxID_ANY)
+ {
+     SetBackgroundColour(*wxWHITE);
+-    auto *sizer = new wxBoxSizer(wxVERTICAL);
+-    m_status = new wxStaticText(this, wxID_ANY, _L("IQT Zero Waste: slice a plate to see the analysis."));
+-    sizer->Add(m_status, 0, wxALL | wxEXPAND, FromDIP(8));
++    auto *root = new wxBoxSizer(wxVERTICAL);
++    build_controls(root);
+     m_web = WebView::CreateWebView(this, "about:blank", "IQTZeroWaste");
+-    if (m_web) sizer->Add(m_web, 1, wxEXPAND);
+-    SetSizer(sizer);
+-    SetSize(FromDIP(wxSize(1100, 860)));
+-    CenterOnParent();
+-    // Closing only hides the window; it is reused for the next slicing.
+-    Bind(wxEVT_CLOSE_WINDOW, [this](wxCloseEvent &e) {
+-        if (e.CanVeto()) { e.Veto(); Hide(); } else { s_frame = nullptr; e.Skip(); }
+-    });
++    if (m_web) root->Add(m_web, 1, wxEXPAND | wxTOP, FromDIP(6));
++    SetSizer(root);
++    update_mode_ui();
++    Layout();
++}
++
++void IQTZeroWastePanel::build_controls(wxBoxSizer *root)
++{
++    auto *title = new wxStaticText(this, wxID_ANY, _L("IQT Zero Waste"));
++    wxFont tf = title->GetFont(); tf.SetPointSize(tf.GetPointSize() + 4); tf.MakeBold();
++    title->SetFont(tf);
++    title->SetForegroundColour(COL_SEL);
++    root->Add(title, 0, wxLEFT | wxTOP, FromDIP(10));
++
++    auto *sub = new wxStaticText(this, wxID_ANY,
++        _L("Choose how purge is handled — this really reduces wasted filament:"));
++    root->Add(sub, 0, wxLEFT | wxTOP, FromDIP(10));
++
++    auto *row = new wxBoxSizer(wxHORIZONTAL);
++    m_btn_tower  = new wxButton(this, wxID_ANY, _L("Wipe tower"));
++    m_btn_infill = new wxButton(this, wxID_ANY, _L("Flush into infill"));
++    m_btn_object = new wxButton(this, wxID_ANY, _L("Flush into objects"));
++    for (wxButton *b : {m_btn_tower, m_btn_infill, m_btn_object})
++        row->Add(b, 0, wxRIGHT, FromDIP(8));
++    root->Add(row, 0, wxLEFT | wxTOP, FromDIP(10));
++
++    m_mode_desc = new wxStaticText(this, wxID_ANY, "");
++    root->Add(m_mode_desc, 0, wxLEFT | wxTOP | wxRIGHT, FromDIP(10));
++
++    m_status = new wxStaticText(this, wxID_ANY,
++        _L("IQT Zero Waste: slice a plate to see the analysis."));
++    root->Add(m_status, 0, wxALL, FromDIP(10));
++
++    m_btn_tower->Bind(wxEVT_BUTTON,  [this](wxCommandEvent &) { set_mode(MODE_TOWER); });
++    m_btn_infill->Bind(wxEVT_BUTTON, [this](wxCommandEvent &) { set_mode(MODE_INFILL); });
++    m_btn_object->Bind(wxEVT_BUTTON, [this](wxCommandEvent &) { set_mode(MODE_OBJECT); });
++}
++
++void IQTZeroWastePanel::update_mode_ui()
++{
++    struct { wxButton *b; int m; } items[] = {
++        {m_btn_tower, MODE_TOWER}, {m_btn_infill, MODE_INFILL}, {m_btn_object, MODE_OBJECT}
++    };
++    for (auto &it : items) {
++        if (!it.b) continue;
++        bool sel = (it.m == m_mode);
++        it.b->SetBackgroundColour(sel ? COL_SEL : COL_UNSEL);
++        it.b->SetForegroundColour(sel ? COL_SEL_TXT : COL_UNSEL_TXT);
++        it.b->Refresh();
++    }
++    wxString d;
++    switch (m_mode) {
++    case MODE_INFILL:
++        d = _L("Flush into infill: purge is hidden inside the model's infill instead of a tower — far fewer purge blobs. Best when the model has enough infill.");
++        break;
++    case MODE_OBJECT:
++        d = _L("Flush into objects: purge goes into the printed objects. Add a sacrificial object if you want to protect your main print.");
++        break;
++    default:
++        d = _L("Wipe tower: the classic way — purge builds a separate tower. Reliable, but makes the most waste.");
++        break;
++    }
++    if (m_mode_desc) m_mode_desc->SetLabel(d);
++    Layout();
++}
++
++void IQTZeroWastePanel::set_mode(int mode)
++{
++    m_mode = mode;
++    update_mode_ui();
++    apply_mode_config(mode);
+ }
+ 
+-void IQTZeroWasteFrame::on_dpi_changed(const wxRect &) { Layout(); Refresh(); }
++void IQTZeroWastePanel::apply_mode_config(int mode)
++{
++    PresetBundle *bundle = wxGetApp().preset_bundle;
++    if (!bundle) return;
++
++    const bool infill = (mode == MODE_INFILL);
++    const bool object = (mode == MODE_OBJECT);
++    const bool tower  = (mode == MODE_TOWER) || infill; // keep tower on except pure object mode
++
++    DynamicPrintConfig &cfg = bundle->prints.get_edited_preset().config;
++    cfg.set_key_value("flush_into_infill",  new ConfigOptionBool(infill));
++    cfg.set_key_value("flush_into_objects", new ConfigOptionBool(object));
++    cfg.set_key_value("enable_prime_tower", new ConfigOptionBool(tower));
+ 
+-void IQTZeroWasteFrame::show_message(const wxString &msg)
++    if (Tab *tab = wxGetApp().get_tab(Preset::TYPE_PRINT)) {
++        tab->reload_config();
++        tab->update_dirty();
++    }
++    if (wxGetApp().plater()) {
++        wxGetApp().plater()->on_config_change(bundle->full_config());
++        wxGetApp().plater()->schedule_background_process();
++    }
++    show_message(_L("IQT Zero Waste: purge mode changed — slice again to see the new waste."));
++}
++
++IQTZeroWastePanel *IQTZeroWastePanel::create(wxWindow *parent)
++{
++    s_nb = dynamic_cast<Notebook *>(parent);
++    if (!s_panel) s_panel = new IQTZeroWastePanel(parent);
++    return s_panel;
++}
++
++IQTZeroWastePanel *IQTZeroWastePanel::get() { return s_panel; }
++
++void IQTZeroWastePanel::show_message(const wxString &msg)
+ {
+     if (m_status) m_status->SetLabel(msg);
+ }
+ 
+-void IQTZeroWasteFrame::show_report(const std::string &report_path_utf8)
++void IQTZeroWastePanel::show_report(const std::string &report_path_utf8)
+ {
+     m_last_report = report_path_utf8;
+     show_message(_L("IQT Zero Waste: analysis of the last slicing (the G-code is only read, never changed)."));
+@@ -66,25 +166,24 @@ void IQTZeroWasteFrame::show_report(const std::string &report_path_utf8)
+         url.Replace("\\", "/");
+         WebView::LoadUrl(m_web, url);
+     }
++    Layout();
+ }
+ 
+-void IQTZeroWasteFrame::show_window()
++void IQTZeroWastePanel::show_window()
+ {
+-    IQTZeroWasteFrame *f = instance(true);
+-    if (!f) return;
+-    if (!f->m_last_report.empty()) f->show_report(f->m_last_report);
+-    f->Show();
+-    f->Raise();
++    if (!s_panel || !s_nb) return;
++    for (size_t i = 0; i < s_nb->GetPageCount(); ++i) {
++        if (s_nb->GetPage(i) == s_panel) { s_nb->SetSelection(i); break; }
++    }
+ }
+ 
+-void IQTZeroWasteFrame::on_slicing_finished(const std::string &gcode_path)
++void IQTZeroWastePanel::on_slicing_finished(const std::string &gcode_path)
+ {
+     AppConfig *cfg = wxGetApp().app_config;
+-    // Off switch for users who do not want the window: app config "iqt_zero_waste_auto" = "false".
+     if (cfg && cfg->get("iqt_zero_waste_auto") == "false") return;
+     if (gcode_path.empty()) return;
++    if (!s_panel) return;
+ 
+-    // Bambu Studio keeps native (ANSI on Windows) paths; IPE expects UTF-8.
+     const std::string utf8 = boost::nowide::narrow(boost::filesystem::path(gcode_path).wstring());
+ 
+     iqt::ipe::PostProcessOptions opt;
+@@ -96,18 +195,15 @@ void IQTZeroWasteFrame::on_slicing_finished(const std::string &gcode_path)
+         if (!factor.empty()) opt.plan.tower_purge_factor = std::atof(factor.c_str());
+     }
+ 
+-    // The analysis reads the whole G-code; keep the UI responsive.
+     std::thread([utf8, opt]() {
+         iqt::ipe::PostProcessResult r = iqt::ipe::run_postprocess(utf8, opt);
+         wxGetApp().CallAfter([r]() {
+-            IQTZeroWasteFrame *f = instance(true);
+-            if (!f) return;
+-            if (r.ok) f->show_report(r.report_path);
++            if (!s_panel) return;
++            if (r.ok) s_panel->show_report(r.report_path);
+             else {
+                 BOOST_LOG_TRIVIAL(warning) << "IQT Zero Waste: " << r.error;
+-                f->show_message(_L("IQT Zero Waste: the G-code could not be analysed.") + " " + wxString::FromUTF8(r.error.c_str()));
++                s_panel->show_message(_L("IQT Zero Waste: the G-code could not be analysed.") + " " + wxString::FromUTF8(r.error.c_str()));
+             }
+-            f->Show();
+         });
+     }).detach();
+ }
+diff --git a/src/slic3r/GUI/IQTZeroWaste.hpp b/src/slic3r/GUI/IQTZeroWaste.hpp
+index f98b1a4..e93f548 100644
+--- a/src/slic3r/GUI/IQTZeroWaste.hpp
++++ b/src/slic3r/GUI/IQTZeroWaste.hpp
+@@ -3,37 +3,50 @@
+ #ifndef slic3r_GUI_IQTZeroWaste_hpp_
+ #define slic3r_GUI_IQTZeroWaste_hpp_
+ 
+-#include "GUI_Utils.hpp"
++#include <wx/panel.h>
+ 
+ #include <string>
+ 
+ class wxWebView;
+ class wxStaticText;
++class wxButton;
+ 
+ namespace Slic3r { namespace GUI {
+ 
+-// A window inside Bambu Studio that shows the IQT Zero Waste report of the last slicing:
+-// waste breakdown, the three saving modes and the safety check. The analysis itself is the
+-// IQT Processing Engine (src/iqt_ipe), which only reads the sliced G-code.
+-class IQTZeroWasteFrame : public DPIFrame
++// A panel that lives as its own tab in the main tab bar (next to Device / Preview).
++// Top: a control strip ("kolonka") to choose the purge mode — wipe tower,
++// flush into infill, or flush into objects — which really reduces purge waste.
++// Bottom: the IQT Zero Waste report of the last slicing (waste + economy tabs).
++// The analysis is the IQT Processing Engine (src/iqt_ipe), which only reads G-code.
++class IQTZeroWastePanel : public wxPanel
+ {
+ public:
+-    // Called by Plater after every successful slicing (G-code path in the native encoding).
++    explicit IQTZeroWastePanel(wxWindow *parent);
++
++    static IQTZeroWastePanel *create(wxWindow *parent);
++    static IQTZeroWastePanel *get();
++
+     static void on_slicing_finished(const std::string &gcode_path);
+-    // Menu: Help > IQT Zero Waste.
+     static void show_window();
+ 
+-protected:
+-    void on_dpi_changed(const wxRect &suggested_rect) override;
++    enum PurgeMode { MODE_TOWER = 0, MODE_INFILL = 1, MODE_OBJECT = 2 };
+ 
+ private:
+-    explicit IQTZeroWasteFrame(wxWindow *parent);
+-    static IQTZeroWasteFrame *instance(bool create);
++    void build_controls(wxBoxSizer *root);
++    void set_mode(int mode);          // select + apply
++    void apply_mode_config(int mode); // write to print preset + reslice
++    void update_mode_ui();
++
+     void show_report(const std::string &report_path_utf8);
+     void show_message(const wxString &msg);
+ 
+-    wxWebView    *m_web    = nullptr;
+-    wxStaticText *m_status = nullptr;
++    wxWebView    *m_web        = nullptr;
++    wxStaticText *m_status     = nullptr;
++    wxStaticText *m_mode_desc  = nullptr;
++    wxButton     *m_btn_tower  = nullptr;
++    wxButton     *m_btn_infill = nullptr;
++    wxButton     *m_btn_object = nullptr;
++    int           m_mode       = MODE_TOWER;
+     std::string   m_last_report;
+ };
+ 
+diff --git a/src/slic3r/GUI/MainFrame.cpp b/src/slic3r/GUI/MainFrame.cpp
+index 3c7851e..cf27fb4 100644
+--- a/src/slic3r/GUI/MainFrame.cpp
++++ b/src/slic3r/GUI/MainFrame.cpp
+@@ -1670,6 +1670,13 @@ void MainFrame::init_tabpanel()
+         m_tabpanel->AddPage(m_monitor, _L("Device"), std::string("tab_monitor_active"), std::string("tab_monitor_active"), false);
+     }
+ 
++    {
++        // IQT Zero Waste report as its own tab (fork), next to Device.
++        PERF_TRACE("startup.mainframe.iqt_zero_waste");
++        auto *iqt_panel = IQTZeroWastePanel::create(m_tabpanel);
++        m_tabpanel->AddPage(iqt_panel, _L("IQT Zero Waste"), std::string("tab_iqt_active"), std::string("tab_iqt_active"), false);
++    }
++
+     {
+         PERF_TRACE("startup.mainframe.printer_view");
+         m_printer_view = new PrinterWebView(m_tabpanel);
+@@ -3041,7 +3048,7 @@ static wxMenu* generate_help_menu()
+ 
+     // IQT Zero Waste
+     append_menu_item(helpMenu, wxID_ANY, "IQT Zero Waste", _L("Filament waste analysis of the last slicing"),
+-                     [](wxCommandEvent &) { IQTZeroWasteFrame::show_window(); });
++                     [](wxCommandEvent &) { IQTZeroWastePanel::show_window(); });
+ 
+     helpMenu->AppendSeparator();
+     // Open Config Folder
+diff --git a/src/slic3r/GUI/Plater.cpp b/src/slic3r/GUI/Plater.cpp
+index 8e5e91e..4baec4e 100644
+--- a/src/slic3r/GUI/Plater.cpp
++++ b/src/slic3r/GUI/Plater.cpp
+@@ -17844,7 +17844,7 @@ void Plater::priv::on_process_completed(SlicingProcessCompletedEvent &evt)
+         // IQT Zero Waste: analyse the freshly sliced plate (read-only) and show the panel.
+         if (!has_error && !evt.cancelled() && evt.success()) {
+             if (PartPlate *iqt_plate = partplate_list.get_curr_plate())
+-                IQTZeroWasteFrame::on_slicing_finished(iqt_plate->get_tmp_gcode_path());
++                IQTZeroWastePanel::on_slicing_finished(iqt_plate->get_tmp_gcode_path());
+         }
+ 
+         // Show tutorial popup after successful slicing (if Helio is enabled and tutorial is active)
+@@ -20893,7 +20893,10 @@ void Plater::priv::update_plugin_when_launch(wxCommandEvent &event)
+ 
+ void Plater::priv::show_install_plugin_hint(wxCommandEvent &event)
+ {
+-    notification_manager->bbl_show_plugin_install_notification(into_u8(_L("Network Plug-in is not detected. Network related features are unavailable.")));
++    // IQT Zero Waste: suppressed. The network plugin is shipped locally and cloud features are
++    // not used in the offline (SD-card) workflow, so this "plugin not detected" banner is just
++    // noise on restricted networks.
++    //notification_manager->bbl_show_plugin_install_notification(into_u8(_L("Network Plug-in is not detected. Network related features are unavailable.")));
+ }
+ 
+ void Plater::priv::show_preview_only_hint(wxCommandEvent &event)
+diff --git a/src/slic3r/Utils/NetworkAgent.cpp b/src/slic3r/Utils/NetworkAgent.cpp
+index b5af470..b76d6cf 100644
+--- a/src/slic3r/Utils/NetworkAgent.cpp
++++ b/src/slic3r/Utils/NetworkAgent.cpp
+@@ -25,13 +25,68 @@ namespace Slic3r {
+ static HMODULE networking_module = NULL;
+ static HMODULE source_module = NULL;
+ 
++// IQT Zero Waste: write a plain-text diagnostic line to %APPDATA%\BambuStudio\iqt_netdiag.txt
++// so network-plugin load problems can be seen without the encrypted logs.
++static void iqt_diag(const std::string &msg)
++{
++    wchar_t appdata[MAX_PATH] = {0};
++    DWORD n = ::GetEnvironmentVariableW(L"APPDATA", appdata, MAX_PATH);
++    std::wstring dir = (n > 0 && n < MAX_PATH) ? std::wstring(appdata) : std::wstring(L".");
++    std::wstring file = dir + L"\\BambuStudio\\iqt_netdiag.txt";
++    // pure Win32 append, so no CRT deprecation warnings can break a /WX build
++    HANDLE h = ::CreateFileW(file.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE,
++                             NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
++    if (h != INVALID_HANDLE_VALUE) {
++        std::string line = msg + "\r\n";
++        DWORD written = 0;
++        ::WriteFile(h, line.data(), (DWORD)line.size(), &written, NULL);
++        ::CloseHandle(h);
++    }
++}
++
+ static HMODULE load_library_utf8(const std::string &path)
+ {
+     const std::wstring wide_path = boost::nowide::widen(path);
+-    HMODULE module = ::LoadLibraryW(wide_path.c_str());
++    // IQT Zero Waste: use LOAD_WITH_ALTERED_SEARCH_PATH so that when we load the
++    // plugin by its absolute path, Windows searches the plugin's OWN directory
++    // (data_dir\plugins) for its sibling dependency DLLs (agora_rtc_sdk.dll,
++    // BambuSource.dll, live555.dll, ...). Plain LoadLibraryW searches the EXE
++    // directory instead, so the plugin's dependencies are not found and the load
++    // fails with error 126 - which makes the app demand a plugin re-download.
++    // IQT Zero Waste: also add the plugin's folder to the process DLL search path with
++    // AddDllDirectory, so that TRANSITIVE dependencies resolve too. LOAD_WITH_ALTERED_SEARCH_PATH
++    // only helps the directly-loaded DLL find its own imports; when one of those imports (e.g.
++    // agora_rtc_sdk.dll) in turn needs another sibling DLL, Windows uses the default search and
++    // fails with error 126. Registering the folder via AddDllDirectory covers the whole chain.
++    {
++        const std::size_t slash = wide_path.find_last_of(L"\\/");
++        if (slash != std::wstring::npos) {
++            const std::wstring dir = wide_path.substr(0, slash);
++            ::SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
++            ::AddDllDirectory(dir.c_str());
++        }
++    }
++    HMODULE module = ::LoadLibraryExW(wide_path.c_str(), NULL,
++                                      LOAD_LIBRARY_SEARCH_DEFAULT_DIRS | LOAD_LIBRARY_SEARCH_USER_DIRS);
+     if (!module) {
+-        const DWORD error = ::GetLastError();
+-        BOOST_LOG_TRIVIAL(warning) << "LoadLibraryW failed for " << PathSanitizer::sanitize(path) << ", error = " << error;
++        const DWORD err_dirs = ::GetLastError();
++        iqt_diag("LoadLibraryEx(SEARCH_DIRS) failed err=" + std::to_string(err_dirs) + " path=" + path);
++        module = ::LoadLibraryExW(wide_path.c_str(), NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
++    }
++    if (!module) {
++        const DWORD error_ex = ::GetLastError();
++        iqt_diag("LoadLibraryEx(ALTERED) failed err=" + std::to_string(error_ex) + " path=" + path);
++        // fall back to the plain loader
++        module = ::LoadLibraryW(wide_path.c_str());
++        if (!module) {
++            const DWORD error = ::GetLastError();
++            BOOST_LOG_TRIVIAL(warning) << "LoadLibraryW failed for " << PathSanitizer::sanitize(path) << ", error = " << error;
++            iqt_diag("LoadLibraryW failed err=" + std::to_string(error) + " path=" + path);
++        } else {
++            iqt_diag("LoadLibraryW OK (plain) path=" + path);
++        }
++    } else {
++        iqt_diag("LoadLibraryEx OK path=" + path);
+     }
+     return module;
+ }
+@@ -305,6 +360,7 @@ int NetworkAgent::initialize_network_module(bool using_backup, bool validate_cer
+ 
+     if (!networking_module) {
+         BOOST_LOG_TRIVIAL(warning) << boost::format("can not Load Library, using_backup %1%\n")%using_backup;
++        iqt_diag("initialize_network_module: FAILED (networking_module null)");
+         return -1;
+     }
+     BOOST_LOG_TRIVIAL(info) << boost::format("successfully loaded library, using_backup %1%, module %2%")%using_backup %networking_module;
+@@ -444,6 +500,7 @@ int NetworkAgent::initialize_network_module(bool using_backup, bool validate_cer
+     get_minors_decisions_ptr       = reinterpret_cast<func_get_minors_decisions>(get_network_function("bambu_network_get_minors_decisions"));
+     get_child_registration_key_ptr = reinterpret_cast<func_get_child_registration_key>(get_network_function("bambu_network_get_child_registration_key"));
+ 
++    iqt_diag(std::string("initialize_network_module: SUCCESS, create_agent_ptr=") + (create_agent_ptr ? "set" : "NULL"));
+     return 0;
+ }
+ 
+@@ -602,8 +659,11 @@ HMODULE NetworkAgent::get_bambu_source_entry()
+ void* NetworkAgent::get_bambu_source_entry()
+ #endif
+ {
+-    if ((source_module) || (!networking_module))
++    if ((source_module) || (!networking_module)) {
++        if (!networking_module)
++            iqt_diag("get_bambu_source_entry: networking_module is NULL -> returning null source");
+         return source_module;
++    }
+ 
+     //int ret = -1;
+     std::string library;
+@@ -641,6 +701,7 @@ void* NetworkAgent::get_bambu_source_entry()
+     }*/
+ #endif
+ 
++    iqt_diag(std::string("get_bambu_source_entry: ") + (source_module ? "OK (source loaded)" : "NULL (BambuSource failed to load)"));
+     return source_module;
+ }
+ 
