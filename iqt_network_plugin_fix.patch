@@ -79,7 +79,7 @@ index b8781be..1edc834 100644
 +</g>
  </svg>
 diff --git a/src/iqt_ipe/CMakeLists.txt b/src/iqt_ipe/CMakeLists.txt
-index 88ee9f7..1acf34f 100644
+index 88ee9f7..43dbb10 100644
 --- a/src/iqt_ipe/CMakeLists.txt
 +++ b/src/iqt_ipe/CMakeLists.txt
 @@ -18,7 +18,7 @@ add_library(iqt_ipe STATIC
@@ -87,7 +87,7 @@ index 88ee9f7..1acf34f 100644
  target_include_directories(iqt_ipe PUBLIC include)
  target_compile_features(iqt_ipe PUBLIC cxx_std_17)
 -target_compile_definitions(iqt_ipe PRIVATE IQT_VERSION="0.7.0-studio")
-+target_compile_definitions(iqt_ipe PRIVATE IQT_VERSION="1.03.6-studio")
++target_compile_definitions(iqt_ipe PRIVATE IQT_VERSION="1.03.7-studio")
  target_link_libraries(iqt_ipe PUBLIC miniz)
  if (MSVC)
      target_compile_options(iqt_ipe PRIVATE /utf-8)
@@ -546,10 +546,216 @@ index 6eba11e..535a509 100644
  }
  
  void GUI_App::ShowUserLogin(bool show)
+diff --git a/src/slic3r/GUI/IQTZeroWaste.cpp b/src/slic3r/GUI/IQTZeroWaste.cpp
+index 03e69a2..f37b878 100644
+--- a/src/slic3r/GUI/IQTZeroWaste.cpp
++++ b/src/slic3r/GUI/IQTZeroWaste.cpp
+@@ -5,6 +5,7 @@
+ #include "I18N.hpp"
+ #include "GUI_App.hpp"
+ #include "MainFrame.hpp"
++#include "Notebook.hpp"
+ #include "Widgets/WebView.hpp"
+ #include "libslic3r/AppConfig.hpp"
+ 
+@@ -22,18 +23,11 @@
+ 
+ namespace Slic3r { namespace GUI {
+ 
+-static IQTZeroWasteFrame *s_frame = nullptr;
++static IQTZeroWastePanel *s_panel = nullptr;
++static Notebook          *s_nb    = nullptr;   // the tab bar that hosts the panel
+ 
+-IQTZeroWasteFrame *IQTZeroWasteFrame::instance(bool create)
+-{
+-    if (!s_frame && create && wxGetApp().mainframe)
+-        s_frame = new IQTZeroWasteFrame(wxGetApp().mainframe);
+-    return s_frame;
+-}
+-
+-IQTZeroWasteFrame::IQTZeroWasteFrame(wxWindow *parent)
+-    : DPIFrame(parent, wxID_ANY, "IQT Zero Waste", wxDefaultPosition, wxDefaultSize,
+-               wxDEFAULT_FRAME_STYLE | wxFRAME_FLOAT_ON_PARENT, "IQTZeroWaste")
++IQTZeroWastePanel::IQTZeroWastePanel(wxWindow *parent)
++    : wxPanel(parent, wxID_ANY)
+ {
+     SetBackgroundColour(*wxWHITE);
+     auto *sizer = new wxBoxSizer(wxVERTICAL);
+@@ -42,22 +36,24 @@ IQTZeroWasteFrame::IQTZeroWasteFrame(wxWindow *parent)
+     m_web = WebView::CreateWebView(this, "about:blank", "IQTZeroWaste");
+     if (m_web) sizer->Add(m_web, 1, wxEXPAND);
+     SetSizer(sizer);
+-    SetSize(FromDIP(wxSize(1100, 860)));
+-    CenterOnParent();
+-    // Closing only hides the window; it is reused for the next slicing.
+-    Bind(wxEVT_CLOSE_WINDOW, [this](wxCloseEvent &e) {
+-        if (e.CanVeto()) { e.Veto(); Hide(); } else { s_frame = nullptr; e.Skip(); }
+-    });
++    Layout();
+ }
+ 
+-void IQTZeroWasteFrame::on_dpi_changed(const wxRect &) { Layout(); Refresh(); }
++IQTZeroWastePanel *IQTZeroWastePanel::create(wxWindow *parent)
++{
++    s_nb = dynamic_cast<Notebook *>(parent);
++    if (!s_panel) s_panel = new IQTZeroWastePanel(parent);
++    return s_panel;
++}
++
++IQTZeroWastePanel *IQTZeroWastePanel::get() { return s_panel; }
+ 
+-void IQTZeroWasteFrame::show_message(const wxString &msg)
++void IQTZeroWastePanel::show_message(const wxString &msg)
+ {
+     if (m_status) m_status->SetLabel(msg);
+ }
+ 
+-void IQTZeroWasteFrame::show_report(const std::string &report_path_utf8)
++void IQTZeroWastePanel::show_report(const std::string &report_path_utf8)
+ {
+     m_last_report = report_path_utf8;
+     show_message(_L("IQT Zero Waste: analysis of the last slicing (the G-code is only read, never changed)."));
+@@ -66,23 +62,24 @@ void IQTZeroWasteFrame::show_report(const std::string &report_path_utf8)
+         url.Replace("\\", "/");
+         WebView::LoadUrl(m_web, url);
+     }
++    Layout();
+ }
+ 
+-void IQTZeroWasteFrame::show_window()
++void IQTZeroWastePanel::show_window()
+ {
+-    IQTZeroWasteFrame *f = instance(true);
+-    if (!f) return;
+-    if (!f->m_last_report.empty()) f->show_report(f->m_last_report);
+-    f->Show();
+-    f->Raise();
++    if (!s_panel || !s_nb) return;
++    for (size_t i = 0; i < s_nb->GetPageCount(); ++i) {
++        if (s_nb->GetPage(i) == s_panel) { s_nb->SetSelection(i); break; }
++    }
+ }
+ 
+-void IQTZeroWasteFrame::on_slicing_finished(const std::string &gcode_path)
++void IQTZeroWastePanel::on_slicing_finished(const std::string &gcode_path)
+ {
+     AppConfig *cfg = wxGetApp().app_config;
+-    // Off switch for users who do not want the window: app config "iqt_zero_waste_auto" = "false".
++    // Off switch: app config "iqt_zero_waste_auto" = "false" stops the auto-analysis.
+     if (cfg && cfg->get("iqt_zero_waste_auto") == "false") return;
+     if (gcode_path.empty()) return;
++    if (!s_panel) return;
+ 
+     // Bambu Studio keeps native (ANSI on Windows) paths; IPE expects UTF-8.
+     const std::string utf8 = boost::nowide::narrow(boost::filesystem::path(gcode_path).wstring());
+@@ -100,14 +97,12 @@ void IQTZeroWasteFrame::on_slicing_finished(const std::string &gcode_path)
+     std::thread([utf8, opt]() {
+         iqt::ipe::PostProcessResult r = iqt::ipe::run_postprocess(utf8, opt);
+         wxGetApp().CallAfter([r]() {
+-            IQTZeroWasteFrame *f = instance(true);
+-            if (!f) return;
+-            if (r.ok) f->show_report(r.report_path);
++            if (!s_panel) return;
++            if (r.ok) s_panel->show_report(r.report_path);
+             else {
+                 BOOST_LOG_TRIVIAL(warning) << "IQT Zero Waste: " << r.error;
+-                f->show_message(_L("IQT Zero Waste: the G-code could not be analysed.") + " " + wxString::FromUTF8(r.error.c_str()));
++                s_panel->show_message(_L("IQT Zero Waste: the G-code could not be analysed.") + " " + wxString::FromUTF8(r.error.c_str()));
+             }
+-            f->Show();
+         });
+     }).detach();
+ }
+diff --git a/src/slic3r/GUI/IQTZeroWaste.hpp b/src/slic3r/GUI/IQTZeroWaste.hpp
+index f98b1a4..aa75bea 100644
+--- a/src/slic3r/GUI/IQTZeroWaste.hpp
++++ b/src/slic3r/GUI/IQTZeroWaste.hpp
+@@ -3,7 +3,7 @@
+ #ifndef slic3r_GUI_IQTZeroWaste_hpp_
+ #define slic3r_GUI_IQTZeroWaste_hpp_
+ 
+-#include "GUI_Utils.hpp"
++#include <wx/panel.h>
+ 
+ #include <string>
+ 
+@@ -12,23 +12,25 @@ class wxStaticText;
+ 
+ namespace Slic3r { namespace GUI {
+ 
+-// A window inside Bambu Studio that shows the IQT Zero Waste report of the last slicing:
+-// waste breakdown, the three saving modes and the safety check. The analysis itself is the
+-// IQT Processing Engine (src/iqt_ipe), which only reads the sliced G-code.
+-class IQTZeroWasteFrame : public DPIFrame
++// A panel that lives as its own tab in the main tab bar (next to Device / Preview)
++// and shows the IQT Zero Waste report of the last slicing: waste breakdown, the
++// saving modes and the safety check. The analysis is the IQT Processing Engine
++// (src/iqt_ipe), which only reads the sliced G-code. No floating pop-up window.
++class IQTZeroWastePanel : public wxPanel
+ {
+ public:
+-    // Called by Plater after every successful slicing (G-code path in the native encoding).
++    explicit IQTZeroWastePanel(wxWindow *parent);
++
++    // Build (once) the single panel and return it so MainFrame can AddPage it.
++    static IQTZeroWastePanel *create(wxWindow *parent);
++    static IQTZeroWastePanel *get();
++
++    // Called by Plater after every successful slicing (G-code path, native encoding).
+     static void on_slicing_finished(const std::string &gcode_path);
+-    // Menu: Help > IQT Zero Waste.
++    // Menu: Help > IQT Zero Waste -> select this tab.
+     static void show_window();
+ 
+-protected:
+-    void on_dpi_changed(const wxRect &suggested_rect) override;
+-
+ private:
+-    explicit IQTZeroWasteFrame(wxWindow *parent);
+-    static IQTZeroWasteFrame *instance(bool create);
+     void show_report(const std::string &report_path_utf8);
+     void show_message(const wxString &msg);
+ 
+diff --git a/src/slic3r/GUI/MainFrame.cpp b/src/slic3r/GUI/MainFrame.cpp
+index 3c7851e..e894526 100644
+--- a/src/slic3r/GUI/MainFrame.cpp
++++ b/src/slic3r/GUI/MainFrame.cpp
+@@ -1670,6 +1670,13 @@ void MainFrame::init_tabpanel()
+         m_tabpanel->AddPage(m_monitor, _L("Device"), std::string("tab_monitor_active"), std::string("tab_monitor_active"), false);
+     }
+ 
++    {
++        // IQT Zero Waste report as its own tab (fork), next to Device.
++        PERF_TRACE("startup.mainframe.iqt_zero_waste");
++        auto *iqt_panel = IQTZeroWastePanel::create(m_tabpanel);
++        m_tabpanel->AddPage(iqt_panel, _L("IQT Zero Waste"), std::string("tab_monitor_active"), std::string("tab_monitor_active"), false);
++    }
++
+     {
+         PERF_TRACE("startup.mainframe.printer_view");
+         m_printer_view = new PrinterWebView(m_tabpanel);
+@@ -3041,7 +3048,7 @@ static wxMenu* generate_help_menu()
+ 
+     // IQT Zero Waste
+     append_menu_item(helpMenu, wxID_ANY, "IQT Zero Waste", _L("Filament waste analysis of the last slicing"),
+-                     [](wxCommandEvent &) { IQTZeroWasteFrame::show_window(); });
++                     [](wxCommandEvent &) { IQTZeroWastePanel::show_window(); });
+ 
+     helpMenu->AppendSeparator();
+     // Open Config Folder
 diff --git a/src/slic3r/GUI/Plater.cpp b/src/slic3r/GUI/Plater.cpp
-index 8e5e91e..99f8f8d 100644
+index 8e5e91e..4baec4e 100644
 --- a/src/slic3r/GUI/Plater.cpp
 +++ b/src/slic3r/GUI/Plater.cpp
+@@ -17844,7 +17844,7 @@ void Plater::priv::on_process_completed(SlicingProcessCompletedEvent &evt)
+         // IQT Zero Waste: analyse the freshly sliced plate (read-only) and show the panel.
+         if (!has_error && !evt.cancelled() && evt.success()) {
+             if (PartPlate *iqt_plate = partplate_list.get_curr_plate())
+-                IQTZeroWasteFrame::on_slicing_finished(iqt_plate->get_tmp_gcode_path());
++                IQTZeroWastePanel::on_slicing_finished(iqt_plate->get_tmp_gcode_path());
+         }
+ 
+         // Show tutorial popup after successful slicing (if Helio is enabled and tutorial is active)
 @@ -20893,7 +20893,10 @@ void Plater::priv::update_plugin_when_launch(wxCommandEvent &event)
  
  void Plater::priv::show_install_plugin_hint(wxCommandEvent &event)
